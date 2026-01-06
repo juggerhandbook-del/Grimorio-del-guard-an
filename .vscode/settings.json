@@ -1,0 +1,18 @@
+{
+    "dart.flutterSdkPath": "D:\\Dev_Code\\flutter",
+    "dart.sdkPaths": [
+        "D:\\Dev_Code\\flutter"
+    ],
+    "[dart]": {
+        "editor.formatOnSave": true,
+        "editor.formatOnType": true,
+        "editor.rulers": [
+            80
+        ],
+        "editor.selectionHighlight": false,
+        "editor.suggest.selectionMode": "never",
+        "editor.suggestSelection": "first",
+        "editor.tabCompletion": "onlySnippets",
+        "editor.wordBasedSuggestions": "off"
+    }
+}

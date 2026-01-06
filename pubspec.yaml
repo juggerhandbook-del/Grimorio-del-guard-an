@@ -1,0 +1,41 @@
+name: guardian_del_grimorio_digital
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.3 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # Tus dependencias actuales
+  cupertino_icons: ^1.0.6
+  google_fonts: ^6.1.0
+  intl: ^0.19.0
+  table_calendar: ^3.1.0
+  shared_preferences: ^2.2.2
+  bonfire: ^3.10.3
+  provider: ^6.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  
+  # NUEVA DEPENDENCIA PARA EL ICONO
+  flutter_launcher_icons: ^0.13.1
+
+# CONFIGURACIÓN DEL ICONO
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon.png" # <--- Asegúrate de que tu imagen se llama así
+  min_sdk_android: 21
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/images/ # Bonfire busca aquí
