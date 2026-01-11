@@ -1,45 +1,68 @@
-import 'task_model.dart';
+import 'dart:convert';
 
-class Project {
+class ProjectItem {
+  String id;
   String title;
-  String description;
-  DateTime deadline;
-  List<Task> tasks;
   bool isCompleted;
 
-  Project({
+  ProjectItem({
+    required this.id,
     required this.title,
-    required this.description,
-    required this.deadline,
-    List<Task>? tasks,
     this.isCompleted = false,
-  }) : tasks = tasks ?? [];
+  });
 
+  Map<String, dynamic> toMap() => {'id': id, 'title': title, 'isCompleted': isCompleted};
+  factory ProjectItem.fromMap(Map<String, dynamic> map) => ProjectItem(
+    id: map['id'],
+    title: map['title'],
+    isCompleted: map['isCompleted'] ?? false,
+  );
+}
+
+class ProjectModel {
+  final String id;
+  final String title;
+  final String description;
+  final List<ProjectItem> items;
+  final DateTime createdAt;
+
+  ProjectModel({
+    required this.id,
+    required this.title,
+    this.description = '',
+    required this.items,
+    required this.createdAt,
+  });
+
+  // Calcular progreso (0.0 a 1.0)
   double get progress {
-    if (tasks.isEmpty) return 0.0;
-    int done = tasks.where((t) => t.isCompleted).length;
-    return done / tasks.length;
+    if (items.isEmpty) return 0.0;
+    final completed = items.where((i) => i.isCompleted).length;
+    return completed / items.length;
   }
 
-  Map<String, dynamic> toJson() => {
-        'title': title,
-        'description': description,
-        'deadline': deadline.toIso8601String(),
-        'tasks': tasks.map((t) => t.toJson()).toList(),
-        'isCompleted': isCompleted,
-      };
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'description': description,
+      'items': items.map((x) => x.toMap()).toList(),
+      'createdAt': createdAt.toIso8601String(),
+    };
+  }
 
-  factory Project.fromJson(Map<String, dynamic> json) {
-    return Project(
-      title: json['title'],
-      description: json['description'],
-      deadline: DateTime.parse(json['deadline']),
-      tasks: (json['tasks'] as List?)
-              ?.map((x) => Task.fromJson(x))
-              .toList()
-              .cast<Task>() ??
-          [],
-      isCompleted: json['isCompleted'] ?? false,
+  factory ProjectModel.fromMap(Map<String, dynamic> map) {
+    return ProjectModel(
+      id: map['id'],
+      title: map['title'],
+      description: map['description'] ?? '',
+      items: List<ProjectItem>.from(
+        (map['items'] ?? []).map((x) => ProjectItem.fromMap(x)),
+      ),
+      createdAt: DateTime.parse(map['createdAt']),
     );
   }
+
+  String toJson() => json.encode(toMap());
+  factory ProjectModel.fromJson(String source) => ProjectModel.fromMap(json.decode(source));
 }

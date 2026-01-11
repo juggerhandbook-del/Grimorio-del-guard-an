@@ -1,21 +1,27 @@
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/constants/app_constants.dart';
 import '../models/character_model.dart';
+import '../services/local_storage_service.dart';
 
 class CharacterRepository {
-  static const String _key = 'grimorio_character_v5';
+  final LocalStorageService _storage = LocalStorageService();
 
-  Future<void> saveCharacter(Character char) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(char.toJson()));
-  }
-
-  Future<Character?> loadCharacter() async {
-    final prefs = await SharedPreferences.getInstance();
-    String? data = prefs.getString(_key);
-    if (data != null) {
-      return Character.fromJson(jsonDecode(data));
+  CharacterModel? getCharacter() {
+    final String? data = _storage.getString(AppConstants.keyCharacter);
+    if (data != null && data.isNotEmpty) {
+      try {
+        return CharacterModel.fromJson(data);
+      } catch (e) {
+        return null;
+      }
     }
     return null;
+  }
+
+  Future<void> saveCharacter(CharacterModel character) async {
+    await _storage.setString(AppConstants.keyCharacter, character.toJson());
+  }
+
+  Future<void> deleteCharacter() async {
+    await _storage.remove(AppConstants.keyCharacter);
   }
 }

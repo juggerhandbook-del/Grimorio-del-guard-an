@@ -10,32 +10,50 @@ dependencies:
   flutter:
     sdk: flutter
   
-  # Tus dependencias actuales
+  # Dependencias de la App
   cupertino_icons: ^1.0.6
   google_fonts: ^6.1.0
   intl: ^0.19.0
   table_calendar: ^3.1.0
   shared_preferences: ^2.2.2
-  bonfire: ^3.10.3
+  flame: ^1.16.0
+  bonfire: ^3.16.1 # Asegúrate que tu versión es compatible con Flame 1.16.0
   provider: ^6.0.0
+  uuid: ^4.0.0
+  fl_chart: ^0.66.0
+  flutter_speed_dial: ^7.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
   
-  # NUEVA DEPENDENCIA PARA EL ICONO
+  # Dependencia para generar el icono de la app
   flutter_launcher_icons: ^0.13.1
 
-# CONFIGURACIÓN DEL ICONO
+# Configuración del icono de la aplicación
+# Para usarlo, ejecuta en la terminal: flutter pub run flutter_launcher_icons
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/icon.png" # <--- Asegúrate de que tu imagen se llama así
+  image_path: "assets/icon.png" # Asegúrate de tener este archivo en assets/icon.png
   min_sdk_android: 21
 
 flutter:
   uses-material-design: true
+
+  # --- SECCIÓN DE ASSETS CORREGIDA ---
+  # Define las carpetas específicas que usará la app.
+  # Esto optimiza el tamaño de la app y evita errores de rutas.
   assets:
-    - assets/
-    - assets/images/ # Bonfire busca aquí
+    # Icono de la app (para el generador de iconos)
+    - assets/icon.png
+    
+    # Personajes (una línea por cada clase para asegurar que se incluyan)
+    - assets/images/Characters/bettle/
+    - assets/images/Characters/wolf/
+    - assets/images/Characters/bear/
+    - assets/images/Characters/owl/
+
+    # Mapa (carpeta 'map' en singular)
+    - assets/images/maps/biome_forest/

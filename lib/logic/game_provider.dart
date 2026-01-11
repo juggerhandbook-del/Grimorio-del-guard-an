@@ -1,76 +1,91 @@
 import 'package:flutter/material.dart';
+import '../core/constants/app_constants.dart';
 import '../data/models/character_model.dart';
 import '../data/repositories/character_repository.dart';
 
 class GameProvider extends ChangeNotifier {
-  final CharacterRepository _repo = CharacterRepository();
-  Character _character = Character();
-  bool _isLoading = true;
+  final CharacterRepository _repository = CharacterRepository();
+  
+  CharacterModel? _character;
+  CharacterModel? get character => _character;
 
-  Character get character => _character;
-  bool get isLoading => _isLoading;
+  bool get hasCharacter => _character != null;
 
-  Future<void> loadData() async {
-    _isLoading = true;
+  Future<void> loadCharacter() async {
+    _character = _repository.getCharacter();
     notifyListeners();
+  }
+
+  Future<void> createCharacter(String name, String totemClass) async {
+    int baseHp = 100;
     
-    final loaded = await _repo.loadCharacter();
-    if (loaded != null) {
-      _character = loaded;
+    switch (totemClass) {
+      case 'Oso': baseHp = 150; break;
+      case 'Búho': baseHp = 80; break;
+      case 'Escarabajo': baseHp = 120; break;
+      case 'Lobo':
+      default: baseHp = 100; break;
     }
+
+    _character = CharacterModel(
+      name: name,
+      totemClass: totemClass,
+      maxHp: baseHp,
+      currentHp: baseHp,
+      maxXp: AppConstants.defaultMaxXp,
+    );
     
-    _isLoading = false;
-    notifyListeners();
+    await _save();
   }
 
-  void saveGame() {
-    _repo.saveCharacter(_character);
-    notifyListeners();
-  }
-
-  void createNewCharacter(Character newChar) {
-    _character = newChar;
-    saveGame();
-  }
-
-  void gainXp(int amount) {
-    _character.currentXp += amount;
-    if (_character.currentXp >= _character.maxXp) {
+  void gainXp(double amount) {
+    if (_character == null) return;
+    _character!.currentXp += amount;
+    if (_character!.currentXp >= _character!.maxXp) {
       _levelUp();
     }
-    saveGame();
+    _save();
   }
 
   void _levelUp() {
-    _character.level++;
-    _character.currentXp -= _character.maxXp;
-    _character.maxXp = (_character.maxXp * 1.2).toInt();
-    _character.maxHp += 10;
-    _character.hp = _character.maxHp;
-    _character.baseAttack += 2;
-    _character.baseDefense += 1;
+    if (_character == null) return;
+    _character!.currentXp -= _character!.maxXp;
+    _character!.level++;
+    
+    _character!.maxXp = _character!.maxXp * AppConstants.levelUpXpMultiplier;
+    
+    _character!.maxHp += 10;
+    _character!.currentHp = _character!.maxHp;
+    _character!.orbs += AppConstants.orbsPerLevel;
   }
 
   void takeDamage(int amount) {
-    _character.hp = (_character.hp - amount).clamp(0, _character.maxHp);
-    saveGame();
-  }
-  
-  void gainOrbs(int amount) {
-    _character.movementOrbs += amount;
-    saveGame();
-  }
-  
-  // --- AQUÍ ESTABA EL ERROR ---
-  // Hemos añadido {bool saveToDisk = true}
-  void updatePosition(int row, int col, {bool saveToDisk = true}) {
-    _character.savedRow = row;
-    _character.savedCol = col;
-    
-    if (saveToDisk) {
-      saveGame();
+    if (_character == null) return;
+    _character!.currentHp -= amount;
+    if (_character!.currentHp <= 0) {
+      _character!.currentHp = 0;
+      // TODO: Implementar lógica de "Muerte"
     }
-    // Si saveToDisk es false, actualizamos la memoria pero no notificamos ni guardamos
-    // para evitar lag.
+    _save();
+  }
+
+  bool spendOrbs(int amount) {
+    if (_character == null || _character!.orbs < amount) return false;
+    _character!.orbs -= amount;
+    _save();
+    return true;
+  }
+
+  Future<void> _save() async {
+    if (_character != null) {
+      await _repository.saveCharacter(_character!);
+      notifyListeners();
+    }
+  }
+  
+  Future<void> deleteCharacter() async {
+    await _repository.deleteCharacter();
+    _character = null;
+    notifyListeners();
   }
 }
