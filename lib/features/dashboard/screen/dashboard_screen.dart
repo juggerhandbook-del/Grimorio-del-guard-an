@@ -7,7 +7,7 @@ import '../widgets/guardian_nav_bar.dart';
 // 1. IMPORTAMOS TODAS LAS PANTALLAS QUE USAREMOS
 import 'home_screen.dart'; // La nueva pantalla de Inicio
 import '../../grimorio/screen/grimorio_screen.dart';
-import '../../map/screen/world_map_screen.dart';
+import '../../map/screen/game_map_screen.dart';
 import '../../character/screen/character_profile_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -26,7 +26,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final List<Widget> _pages = [
     const HomeScreen(),             // Índice 0: Inicio
     const GrimorioScreen(),         // Índice 1: Grimorio
-    const WorldMapScreen(),         // Índice 2: Mundo
+    const GameMapScreen(),         // Índice 2: Mundo
     const CharacterProfileScreen(), // Índice 3: Guardián
   ];
 
