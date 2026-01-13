@@ -24,6 +24,7 @@ class MapGenerator {
   static const double tileSize = 32.0;
 
   static MapData generateMapData(int? seed) {
+    print("🎲 [DEBUG] Generando matriz lógica del mapa...");
     int finalSeed = seed ?? DateTime.now().millisecondsSinceEpoch;
     Random r = Random(finalSeed);
     
@@ -69,14 +70,23 @@ class MapGenerator {
       grid[enemyPos.y.toInt()][enemyPos.x.toInt()] = 'enemy';
     }
 
+    print("✅ [DEBUG] Matriz generada. Seed: $finalSeed");
     return MapData(seed: finalSeed, grid: grid);
   }
 
   static Future<Map<String, dynamic>> buildBonfireComponents(MapData data) async {
+    print("🏗️ [DEBUG] Iniciando construcción visual (Tiles)...");
+    
     List<Tile> tiles = [];
     Vector2 playerSpawn = Vector2(32, 32); 
 
-    const String pathMap = 'maps/default'; 
+    // RUTA QUE DEBE COINCIDIR CON PUBSPEC.YAML
+    const String pathMap = 'maps/biome_forest'; 
+    print("📂 [DEBUG] Usando ruta de assets: assets/images/$pathMap");
+
+    int countSuelos = 0;
+    int countMuros = 0;
+    bool spawnEncontrado = false;
 
     for (int y = 0; y < gridSize; y++) {
       for (int x = 0; x < gridSize; x++) {
@@ -93,6 +103,7 @@ class MapGenerator {
             height: tileSize,
             sprite: TileSprite(path: '$pathMap/floor.png'),
           ));
+          countSuelos++;
         }
 
         // --- MUROS ---
@@ -103,13 +114,13 @@ class MapGenerator {
             width: tileSize,
             height: tileSize,
             sprite: TileSprite(path: '$pathMap/wall.png'),
-            // Colisiones usando RectangleHitbox
             collisions: [
               RectangleHitbox(
                 size: Vector2(tileSize, tileSize), 
               )
             ],
           ));
+          countMuros++;
         }
 
         // --- SPAWN POINT ---
@@ -122,12 +133,29 @@ class MapGenerator {
             sprite: TileSprite(path: '$pathMap/start.png'),
           ));
           playerSpawn = Vector2(posX, posY);
+          spawnEncontrado = true;
+          print("📍 [DEBUG] Spawn point encontrado en: $playerSpawn");
         }
       }
     }
 
+    // --- LOGS DE DIAGNÓSTICO ---
+    print("📊 [DEBUG] Resumen de generación:");
+    print("   - Suelos generados: $countSuelos");
+    print("   - Muros generados: $countMuros");
+    print("   - Total tiles: ${tiles.length}");
+    
+    if (tiles.isEmpty) {
+      print("🚨 [ERROR CRÍTICO] ¡La lista de tiles está vacía! El mapa será invisible.");
+    } else {
+      print("✅ [DEBUG] Lista de tiles creada correctamente.");
+    }
+
+    if (!spawnEncontrado) {
+      print("⚠️ [WARNING] No se encontró la casilla 'start'. El personaje aparecerá en (32,32).");
+    }
+
     return {
-      // Ahora 'Layer' será reconocido gracias al import explícito
       'map': WorldMap([
         Layer(
           id: 0, 

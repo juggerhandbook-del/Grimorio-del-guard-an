@@ -1,32 +1,45 @@
 import 'package:bonfire/bonfire.dart';
 
 class GrimorioPlayer extends SimplePlayer with BlockMovementCollision {
-  final String characterClass;
+  final String characterClass; // 'wolf', 'bear', etc.
 
   GrimorioPlayer({
     required super.position,
     required this.characterClass,
   }) : super(
           size: Vector2.all(32),
-          speed: 100, // Esta velocidad se usa automáticamente
+          speed: 100, 
           initDirection: Direction.down,
         );
 
   @override
   Future<void> onLoad() async {
-    final String basePath = 'Characters/$characterClass';
+    // 1. Definimos la ruta base
+    // Ejemplo: assets/images/Characters/wolf
+    final String folder = 'Characters/$characterClass';
     
+    // 2. Definimos el prefijo del archivo
+    // Ejemplo: 'wolf'
+    final String prefix = characterClass; 
+
+    // 3. Cargamos las animaciones direccionales
     animation = SimpleDirectionAnimation(
-      idleDown: await _loadSpriteAnim('$basePath/idle_down.png'),
-      idleUp: await _loadSpriteAnim('$basePath/idle_up.png'),
-      idleLeft: await _loadSpriteAnim('$basePath/idle_left.png'),
-      idleRight: await _loadSpriteAnim('$basePath/idle_right.png'),
-      runDown: await _loadSpriteAnim('$basePath/run_down.png'),
-      runUp: await _loadSpriteAnim('$basePath/run_up.png'),
-      runLeft: await _loadSpriteAnim('$basePath/run_left.png'),
-      runRight: await _loadSpriteAnim('$basePath/run_right.png'),
+      // --- ESTADOS QUIETO (IDLE) ---
+      // Si paras mirando abajo, usa tu archivo '_idle' específico.
+      // Si paras mirando a otros lados, usa el mismo sprite de dirección para mantener la coherencia.
+      idleDown: await _loadSpriteAnim('$folder/${prefix}_idle.png'), 
+      idleUp: await _loadSpriteAnim('$folder/${prefix}_up.png'),   
+      idleLeft: await _loadSpriteAnim('$folder/${prefix}_left.png'),
+      idleRight: await _loadSpriteAnim('$folder/${prefix}_right.png'),
+
+      // --- ESTADOS CORRIENDO (RUN) ---
+      runDown: await _loadSpriteAnim('$folder/${prefix}_down.png'),
+      runUp: await _loadSpriteAnim('$folder/${prefix}_up.png'),
+      runLeft: await _loadSpriteAnim('$folder/${prefix}_left.png'),
+      runRight: await _loadSpriteAnim('$folder/${prefix}_right.png'),
     );
     
+    // Hitbox (Caja de colisión física en los pies)
     add(RectangleHitbox(
       size: Vector2(20, 16), 
       position: Vector2(6, 16),
@@ -35,18 +48,28 @@ class GrimorioPlayer extends SimplePlayer with BlockMovementCollision {
     return super.onLoad();
   }
 
-  Future<SpriteAnimation> _loadSpriteAnim(String path) {
-    return SpriteAnimation.load(
-      path, 
-      SpriteAnimationData.sequenced(
-        amount: 4, 
-        stepTime: 0.15, 
-        textureSize: Vector2(32, 32),
-      ),
-    );
+  // Helper seguro para cargar animaciones
+  Future<SpriteAnimation> _loadSpriteAnim(String path) async {
+    try {
+      return await SpriteAnimation.load(
+        path, 
+        SpriteAnimationData.sequenced(
+          amount: 1, // Mantenemos 1 frame ya que usas imágenes estáticas
+          stepTime: 0.15, 
+          textureSize: Vector2(32, 32),
+        ),
+      );
+    } catch (e) {
+      print("🚨 ERROR: No se encontró la imagen: $path");
+      // Si falla, carga el boss como fallback para que no crashee y veas algo
+      return SpriteAnimation.spriteList(
+        [await Sprite.load('maps/biome_forest/boss.png')],
+        stepTime: 1,
+      );
+    }
   }
   
-  // === CORRECCIÓN AQUÍ: Sin argumentos en los métodos move ===
+  // Lógica de la cruceta (RetroDpad)
   void moveFromUi(JoystickMoveDirectional direction) {
     switch (direction) {
       case JoystickMoveDirectional.MOVE_UP:
@@ -67,10 +90,12 @@ class GrimorioPlayer extends SimplePlayer with BlockMovementCollision {
     }
   }
   
+  // === CORRECCIÓN APLICADA AQUÍ ===
   void stopMoveFromUi() {
-    idle();
+    idle();       // Pone la animación de quieto
+    stopMove();   // [NUEVO] Fuerza la velocidad física a 0 inmediatamente
   }
   
   @override
-  int get priority => 100;
+  int get priority => 100; // Capa superior
 }

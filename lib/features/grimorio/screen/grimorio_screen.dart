@@ -94,7 +94,7 @@ class _GrimorioScreenState extends State<GrimorioScreen> {
         children: [
           SpeedDialChild(
             child: const Icon(Icons.book),
-            label: 'Nueva Gesta',
+            label: 'Gestas',
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProjectsScreen())),
           ),
           SpeedDialChild(
