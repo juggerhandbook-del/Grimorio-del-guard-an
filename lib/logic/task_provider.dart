@@ -1,9 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../core/utils/date_helpers.dart';
 import '../data/models/task_model.dart';
-import '../data/repositories/task_repository.dart';
+// Asegúrate de que esta ruta sea correcta según tu estructura
+import '../data/repositories/task_repository.dart'; 
 
 enum ActionScope { single, allFuture }
 
@@ -14,11 +14,12 @@ class TaskProvider extends ChangeNotifier {
   List<TaskModel> _tasks = [];
   List<TaskModel> get tasks => _tasks;
 
+  // CORRECCIÓN: Usamos .toARGB32() para evitar advertencias de 'deprecated'
   final List<CategoryModel> categories = [
-    CategoryModel(id: 'work', name: 'Trabajo', colorValue: Colors.blue.value),
-    CategoryModel(id: 'personal', name: 'Personal', colorValue: Colors.green.value),
-    CategoryModel(id: 'health', name: 'Salud', colorValue: Colors.red.value),
-    CategoryModel(id: 'study', name: 'Estudio', colorValue: Colors.orange.value),
+    CategoryModel(id: 'work', name: 'Trabajo', colorValue: Colors.blue.toARGB32()),
+    CategoryModel(id: 'personal', name: 'Personal', colorValue: Colors.green.toARGB32()),
+    CategoryModel(id: 'health', name: 'Salud', colorValue: Colors.red.toARGB32()),
+    CategoryModel(id: 'study', name: 'Estudio', colorValue: Colors.orange.toARGB32()),
   ];
 
   Future<void> loadTasks() async {
@@ -26,8 +27,10 @@ class TaskProvider extends ChangeNotifier {
     notifyListeners();
   }
   
+  // --- MÉTODO MODIFICADO PARA ORDENAR POR HORA ---
   List<TaskModel> getTasksByDate(DateTime date) {
-    return _tasks.where((task) {
+    // 1. Filtramos las tareas del día
+    final tasksForDay = _tasks.where((task) {
       switch (task.type) {
         case TaskType.single:
         case TaskType.recurring:
@@ -36,6 +39,12 @@ class TaskProvider extends ChangeNotifier {
           return true;
       }
     }).toList();
+
+    // 2. ¡NUEVO! Ordenamos cronológicamente (las más tempranas primero)
+    // DateTime.compareTo compara fecha y hora.
+    tasksForDay.sort((a, b) => a.date.compareTo(b.date));
+
+    return tasksForDay;
   }
 
   Future<void> addTask({
@@ -83,7 +92,6 @@ class TaskProvider extends ChangeNotifier {
     await _save();
   }
 
-  // ¡HECHIZO SELLADO!
   Future<bool> completeTask(String taskId, DateTime date) async {
     final index = _tasks.indexWhere((t) => t.id == taskId);
     if (index == -1) return false;
@@ -110,8 +118,6 @@ class TaskProvider extends ChangeNotifier {
     
     notifyListeners();
     await _save();
-
-    // ¡CORRECCIÓN! Se añade el veredicto final para cumplir la promesa del hechizo.
     return true;
   }
   
@@ -127,5 +133,50 @@ class TaskProvider extends ChangeNotifier {
 
   Future<void> _save() async {
     await _repository.saveTasks(_tasks);
+  }
+
+  // --- MÉTODOS ESTADÍSTICOS ---
+
+  List<int> getWeeklyStats() {
+    final now = DateTime.now();
+    final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
+    
+    List<int> weeklyData = [];
+
+    for (int i = 0; i < 7; i++) {
+      final targetDate = startOfWeek.add(Duration(days: i));
+      
+      final completedCount = _tasks.where((t) {
+        final isSameDate = t.date.year == targetDate.year && 
+                           t.date.month == targetDate.month && 
+                           t.date.day == targetDate.day;
+        return isSameDate && t.isCompleted;
+      }).length;
+
+      weeklyData.add(completedCount);
+    }
+    return weeklyData;
+  }
+
+  Map<DateTime, int> getHeatMapData() {
+    final now = DateTime.now();
+    final startDate = now.subtract(const Duration(days: 29));
+    
+    Map<DateTime, int> heatMap = {};
+
+    for (int i = 0; i < 30; i++) {
+      final targetDate = startDate.add(Duration(days: i));
+      final cleanDate = DateTime(targetDate.year, targetDate.month, targetDate.day);
+      
+      final count = _tasks.where((t) {
+        return t.date.year == targetDate.year && 
+               t.date.month == targetDate.month && 
+               t.date.day == targetDate.day && 
+               t.isCompleted;
+      }).length;
+
+      heatMap[cleanDate] = count;
+    }
+    return heatMap;
   }
 }

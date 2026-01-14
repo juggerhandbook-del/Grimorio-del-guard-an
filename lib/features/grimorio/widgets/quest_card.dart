@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart'; // ¡IMPORTANTE PARA LA HORA!
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/task_model.dart';
 import '../screen/add_mission_screen.dart';
@@ -6,7 +7,7 @@ import '../screen/add_mission_screen.dart';
 class QuestCard extends StatelessWidget {
   final TaskModel task;
   final VoidCallback onComplete;
-  final VoidCallback onDelete; // <--- AÑADIMOS EL CALLBACK PARA BORRAR
+  final VoidCallback onDelete;
 
   const QuestCard({
     super.key,
@@ -18,6 +19,9 @@ class QuestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     bool isCompleted = task.type == TaskType.habit ? task.isCompleted : task.isCompleted;
+    
+    // Formateamos la hora: Ej. "14:30"
+    final timeString = DateFormat('HH:mm').format(task.date);
 
     return Card(
       elevation: 4,
@@ -29,7 +33,6 @@ class QuestCard extends StatelessWidget {
       ),
       child: InkWell(
         onTap: () {
-          // Navegar a la pantalla de edición
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => AddMissionScreen(taskToEdit: task)),
@@ -50,11 +53,31 @@ class QuestCard extends StatelessWidget {
               else
                 _buildHabitButton(),
               
-              // Título y Descripción
+              const SizedBox(width: 8),
+
+              // Título, Hora y Descripción
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // --- AQUÍ MOSTRAMOS LA HORA ---
+                    if (task.type != TaskType.habit)
+                      Row(
+                        children: [
+                          Icon(Icons.access_time, size: 12, color: AppColors.brownLeather.withOpacity(0.6)),
+                          const SizedBox(width: 4),
+                          Text(
+                            timeString,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.brownLeather.withOpacity(0.6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    
+                    // Título
                     Text(
                       task.title,
                       style: TextStyle(
@@ -64,6 +87,8 @@ class QuestCard extends StatelessWidget {
                         color: isCompleted ? AppColors.stoneGrey : AppColors.brownLeather,
                       ),
                     ),
+                    
+                    // Descripción
                     if (task.description.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(

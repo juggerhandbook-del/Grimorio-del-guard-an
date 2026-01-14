@@ -12,56 +12,33 @@ class ProjectProvider extends ChangeNotifier {
   bool isLoading = false;
 
   Future<void> loadProjects() async {
-    isLoading = true;
-    notifyListeners();
+    isLoading = true; notifyListeners();
     _projects = await _repository.loadProjects();
-    isLoading = false;
-    notifyListeners();
+    isLoading = false; notifyListeners();
   }
 
-  Future<void> _save() async {
-    await _repository.saveProjects(_projects);
-  }
+  Future<void> _save() async => await _repository.saveProjects(_projects);
 
   // --- GESTIÓN DE PROYECTOS (SAGAS) ---
-
   Future<void> addProject({required String title, String description = '', String? associatedStat}) async {
-    final newProject = ProjectModel(
-      id: _uuid.v4(),
-      title: title,
-      description: description,
-      items: [],
-      createdAt: DateTime.now(),
-      associatedStat: associatedStat,
-    );
+    final newProject = ProjectModel(id: _uuid.v4(), title: title, description: description, items: [], createdAt: DateTime.now(), associatedStat: associatedStat);
     _projects.add(newProject);
-    notifyListeners();
-    await _save();
+    notifyListeners(); await _save();
   }
   
-  // =======================================================================
-  // ¡¡¡AQUÍ ESTÁ EL HECHIZO QUE FALTA!!!
-  // Asegúrate de que este método esté presente en tu archivo.
-  /// Elimina una Saga completa de la lista.
   Future<void> deleteProject(String projectId) async {
     _projects.removeWhere((project) => project.id == projectId);
-    notifyListeners();
-    await _save();
+    notifyListeners(); await _save();
   }
-  // =======================================================================
 
-  // --- GESTIÓN DE ITEMS DE PROYECTO (CAPÍTULOS Y VERSOS) ---
-
+  // --- ¡HECHIZOS RESTAURADOS Y COMPLETOS! ---
   Future<void> addProjectItem(String projectId, {required String title, String description = ''}) async {
     try {
       final project = _projects.firstWhere((p) => p.id == projectId);
       final newItem = ProjectItem(id: _uuid.v4(), title: title, description: description);
       project.items.add(newItem);
-      notifyListeners();
-      await _save();
-    } catch (e) {
-      print('Error: No se encontró el proyecto con id $projectId');
-    }
+      notifyListeners(); await _save();
+    } catch (e) { /* Error handling */ }
   }
 
   Future<void> addSubtask({required String parentItemId, required String title, String description = ''}) async {
@@ -70,8 +47,7 @@ class ProjectProvider extends ChangeNotifier {
       var (parentItem, _) = _findItemRecursive(parentItemId, project.items);
       if (parentItem != null) {
         parentItem.subtasks.add(newSubtask);
-        notifyListeners();
-        await _save();
+        notifyListeners(); await _save();
         return;
       }
     }
@@ -81,10 +57,8 @@ class ProjectProvider extends ChangeNotifier {
     for (var project in _projects) {
       var (itemToUpdate, _) = _findItemRecursive(itemId, project.items);
       if (itemToUpdate != null) {
-        itemToUpdate.title = newTitle;
-        itemToUpdate.description = newDescription;
-        notifyListeners();
-        await _save();
+        itemToUpdate.title = newTitle; itemToUpdate.description = newDescription;
+        notifyListeners(); await _save();
         return;
       }
     }
@@ -93,13 +67,12 @@ class ProjectProvider extends ChangeNotifier {
   Future<void> deleteProjectItem(String itemId) async {
     bool itemWasRemoved = false;
     for (var project in _projects) {
-      itemWasRemoved = _removeItemRecursive(itemId, project.items);
-      if (itemWasRemoved) break;
+      if (_removeItemRecursive(itemId, project.items)) {
+        itemWasRemoved = true;
+        break;
+      }
     }
-    if (itemWasRemoved) {
-      notifyListeners();
-      await _save();
-    }
+    if (itemWasRemoved) { notifyListeners(); await _save(); }
   }
   
   Future<void> toggleItemCompletion(String itemId) async {
@@ -109,15 +82,24 @@ class ProjectProvider extends ChangeNotifier {
         if (itemToToggle.subtasks.isNotEmpty) return;
         itemToToggle.isCompleted = !itemToToggle.isCompleted;
         _checkParentCompletion(project.items);
-        notifyListeners();
-        await _save();
+        notifyListeners(); await _save();
         return;
       }
     }
   }
 
-  // --- HECHIZOS AUXILIARES PRIVADOS ---
+  Future<void> updateMindMap(String projectId, {required List<MindMapNodeModel> nodes, required List<MindMapEdgeModel> edges}) async {
+    try {
+      final index = _projects.indexWhere((p) => p.id == projectId);
+      if (index == -1) return;
+      final oldProject = _projects[index];
+      final updatedProject = ProjectModel(id: oldProject.id, title: oldProject.title, description: oldProject.description, items: oldProject.items, createdAt: oldProject.createdAt, associatedStat: oldProject.associatedStat, mindMapNodes: nodes, mindMapEdges: edges);
+      _projects[index] = updatedProject;
+      notifyListeners(); await _save();
+    } catch (e) { /* Error handling */ }
+  }
 
+  // --- HECHIZOS AUXILIARES PRIVADOS ---
   (ProjectItem?, List<ProjectItem>?) _findItemRecursive(String itemId, List<ProjectItem> list) {
     for (var item in list) {
       if (item.id == itemId) return (item, list);
@@ -129,13 +111,8 @@ class ProjectProvider extends ChangeNotifier {
   
   bool _removeItemRecursive(String itemId, List<ProjectItem> list) {
     for (int i = 0; i < list.length; i++) {
-      if (list[i].id == itemId) {
-        list.removeAt(i);
-        return true;
-      }
-      if (_removeItemRecursive(itemId, list[i].subtasks)) {
-        return true;
-      }
+      if (list[i].id == itemId) { list.removeAt(i); return true; }
+      if (_removeItemRecursive(itemId, list[i].subtasks)) return true;
     }
     return false;
   }
