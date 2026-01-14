@@ -50,10 +50,8 @@ flutter:
     - assets/icon.png
     
     # Personajes (una línea por cada clase para asegurar que se incluyan)
-    - assets/images/Characters/bettle/
-    - assets/images/Characters/wolf/
-    - assets/images/Characters/bear/
-    - assets/images/Characters/owl/
-
-    # Mapa (carpeta 'map' en singular)
+    - assets/images/
+    - assets/images/characters/
+    - assets/images/characters/bettle/
+    - assets/images/maps/
     - assets/images/maps/biome_forest/

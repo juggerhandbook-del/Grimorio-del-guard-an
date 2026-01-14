@@ -16,15 +16,18 @@ import 'features/dashboard/screen/dashboard_screen.dart';
 import 'features/character/screen/character_creation_screen.dart';
 
 void main() async {
-  // Aseguramos que el motor de Flutter esté listo antes de ejecutar código asíncrono
+  // --- EL RITUAL DE INVOCACIÓN INICIAL ---
+
+  // 1. Aseguramos que el motor de Flutter esté listo.
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Inicializamos la Base de Datos Local (SharedPreferences)
+  // 2. Despertamos la memoria del Grimorio (SharedPreferences).
   await LocalStorageService().init();
   
-  // Inicializamos el formato de fechas para español (Esencial para el Grimorio/Calendario)
+  // 3. Enseñamos al Grimorio a hablar en nuestro idioma (fechas en español).
   await initializeDateFormatting('es_ES', null);
 
+  // 4. Una vez completado el ritual, abrimos el Grimorio.
   runApp(const GrimorioApp());
 }
 
@@ -33,53 +36,56 @@ class GrimorioApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // MULTIPROVIDER: Aquí inyectamos la lógica en toda la app
+    // --- EL CÍRCULO MÁGICO: MULTIPROVIDER ---
+    // Aquí invocamos y hacemos disponibles todos nuestros espíritus de lógica (Providers)
+    // para cualquier Widget descendiente que los necesite.
     return MultiProvider(
       providers: [
-        // 1. GameProvider: Carga el personaje (Nivel, HP, Clase)
+        // 1. El espíritu del Guardián: Carga el estado del personaje.
         ChangeNotifierProvider(
           create: (_) => GameProvider()..loadCharacter(),
         ),
         
-        // 2. TaskProvider: Carga las tareas del Grimorio
+        // 2. El espíritu de las Misiones: Carga las tareas diarias.
         ChangeNotifierProvider(
           create: (_) => TaskProvider()..loadTasks(),
         ),
         
-        // 3. ProjectProvider: Carga las Gestas/Proyectos
+        // 3. El espíritu de las Sagas: Carga los proyectos a largo plazo.
+        //    ¡ESTA ES LA LÍNEA CLAVE! Está implementada perfectamente.
+        //    Crea el ProjectProvider y DE INMEDIATO llama a `loadProjects`.
         ChangeNotifierProvider(
           create: (_) => ProjectProvider()..loadProjects(),
         ),
       ],
       child: MaterialApp(
         title: 'Grimorio del Guardián',
-        debugShowCheckedModeBanner: false, // Quitamos la etiqueta "Debug"
+        debugShowCheckedModeBanner: false,
         
-        // Aplicamos nuestro tema "Grimorio Antiguo"
         theme: AppTheme.theme,
         
-        // ROOT SWITCH: El portero que decide a dónde vas
+        // El guardián del umbral que decide la primera pantalla a mostrar.
         home: const RootSwitch(),
       ),
     );
   }
 }
 
-/// Este Widget decide qué pantalla mostrar al arrancar
+/// Este Widget es el portero. Decide si mostrar la creación de personaje
+/// o el panel principal si el personaje ya existe.
 class RootSwitch extends StatelessWidget {
   const RootSwitch({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // Escuchamos al GameProvider para ver si hay un personaje cargado
-    // Usamos 'select' para que este widget solo se reconstruya si cambia 'hasCharacter'
+    // Escucha al GameProvider para saber si ya existe un Guardián.
     final hasCharacter = context.select<GameProvider, bool>((p) => p.hasCharacter);
 
     if (hasCharacter) {
-      // Si ya existe el Guardián, vamos al Hub Principal
+      // Si existe, vamos al Hub Principal.
       return const DashboardScreen();
     } else {
-      // Si es la primera vez, vamos a la Creación de Personaje
+      // Si no, vamos a la Creación de Personaje.
       return const CharacterCreationScreen();
     }
   }

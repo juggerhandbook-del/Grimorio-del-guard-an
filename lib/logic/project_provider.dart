@@ -1,78 +1,151 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../data/models/project_model.dart';
-import '../data/services/local_storage_service.dart';
+import '../data/repositories/project_repository.dart';
 
 class ProjectProvider extends ChangeNotifier {
-  final LocalStorageService _storage = LocalStorageService();
+  final ProjectRepository _repository = ProjectRepository();
   final Uuid _uuid = const Uuid();
-  static const String _key = 'guardian_projects_data';
 
   List<ProjectModel> _projects = [];
   List<ProjectModel> get projects => _projects;
+  bool isLoading = false;
 
-  void loadProjects() {
-    final List<String>? data = _storage.getStringList(_key);
-    if (data != null) {
-      _projects = data.map((item) => ProjectModel.fromJson(item)).toList();
-      notifyListeners();
-    }
+  Future<void> loadProjects() async {
+    isLoading = true;
+    notifyListeners();
+    _projects = await _repository.loadProjects();
+    isLoading = false;
+    notifyListeners();
   }
 
-  // Crear Gesta
-  Future<void> addProject(String title, String description) async {
+  Future<void> _save() async {
+    await _repository.saveProjects(_projects);
+  }
+
+  // --- GESTIÓN DE PROYECTOS (SAGAS) ---
+
+  Future<void> addProject({required String title, String description = '', String? associatedStat}) async {
     final newProject = ProjectModel(
       id: _uuid.v4(),
       title: title,
       description: description,
       items: [],
       createdAt: DateTime.now(),
+      associatedStat: associatedStat,
     );
     _projects.add(newProject);
-
-    // --- MEJORA: Notificamos inmediatamente a la UI ---
     notifyListeners();
-    await _save(); // Guardamos en segundo plano
+    await _save();
   }
+  
+  // =======================================================================
+  // ¡¡¡AQUÍ ESTÁ EL HECHIZO QUE FALTA!!!
+  // Asegúrate de que este método esté presente en tu archivo.
+  /// Elimina una Saga completa de la lista.
+  Future<void> deleteProject(String projectId) async {
+    _projects.removeWhere((project) => project.id == projectId);
+    notifyListeners();
+    await _save();
+  }
+  // =======================================================================
 
-  // Agregar Sub-misión a una Gesta
-  Future<void> addProjectItem(String projectId, String itemTitle) async {
-    final index = _projects.indexWhere((p) => p.id == projectId);
-    if (index != -1) {
-      _projects[index].items.add(ProjectItem(
-        id: _uuid.v4(),
-        title: itemTitle,
-      ));
+  // --- GESTIÓN DE ITEMS DE PROYECTO (CAPÍTULOS Y VERSOS) ---
+
+  Future<void> addProjectItem(String projectId, {required String title, String description = ''}) async {
+    try {
+      final project = _projects.firstWhere((p) => p.id == projectId);
+      final newItem = ProjectItem(id: _uuid.v4(), title: title, description: description);
+      project.items.add(newItem);
       notifyListeners();
       await _save();
+    } catch (e) {
+      print('Error: No se encontró el proyecto con id $projectId');
     }
   }
 
-  // Completar Sub-misión
-  Future<void> toggleItem(String projectId, String itemId) async {
-    final pIndex = _projects.indexWhere((p) => p.id == projectId);
-    if (pIndex != -1) {
-      final iIndex = _projects[pIndex].items.indexWhere((i) => i.id == itemId);
-      if (iIndex != -1) {
-        _projects[pIndex].items[iIndex].isCompleted = !_projects[pIndex].items[iIndex].isCompleted;
+  Future<void> addSubtask({required String parentItemId, required String title, String description = ''}) async {
+    final newSubtask = ProjectItem(id: _uuid.v4(), title: title, description: description);
+    for (var project in _projects) {
+      var (parentItem, _) = _findItemRecursive(parentItemId, project.items);
+      if (parentItem != null) {
+        parentItem.subtasks.add(newSubtask);
         notifyListeners();
         await _save();
+        return;
+      }
+    }
+  }
+  
+  Future<void> updateProjectItem(String itemId, {required String newTitle, required String newDescription}) async {
+    for (var project in _projects) {
+      var (itemToUpdate, _) = _findItemRecursive(itemId, project.items);
+      if (itemToUpdate != null) {
+        itemToUpdate.title = newTitle;
+        itemToUpdate.description = newDescription;
+        notifyListeners();
+        await _save();
+        return;
       }
     }
   }
 
-  // Borrar Gesta
-  Future<void> deleteProject(String id) async {
-    _projects.removeWhere((p) => p.id == id);
-
-    // --- MEJORA: Notificamos inmediatamente a la UI ---
-    notifyListeners();
-    await _save(); // Guardamos en segundo plano
+  Future<void> deleteProjectItem(String itemId) async {
+    bool itemWasRemoved = false;
+    for (var project in _projects) {
+      itemWasRemoved = _removeItemRecursive(itemId, project.items);
+      if (itemWasRemoved) break;
+    }
+    if (itemWasRemoved) {
+      notifyListeners();
+      await _save();
+    }
+  }
+  
+  Future<void> toggleItemCompletion(String itemId) async {
+    for (var project in _projects) {
+      var (itemToToggle, _) = _findItemRecursive(itemId, project.items);
+      if (itemToToggle != null) {
+        if (itemToToggle.subtasks.isNotEmpty) return;
+        itemToToggle.isCompleted = !itemToToggle.isCompleted;
+        _checkParentCompletion(project.items);
+        notifyListeners();
+        await _save();
+        return;
+      }
+    }
   }
 
-  Future<void> _save() async {
-    final data = _projects.map((p) => p.toJson()).toList();
-    await _storage.setStringList(_key, data);
-    // Ya no es necesario notificar aquí
+  // --- HECHIZOS AUXILIARES PRIVADOS ---
+
+  (ProjectItem?, List<ProjectItem>?) _findItemRecursive(String itemId, List<ProjectItem> list) {
+    for (var item in list) {
+      if (item.id == itemId) return (item, list);
+      var found = _findItemRecursive(itemId, item.subtasks);
+      if (found.$1 != null) return found;
+    }
+    return (null, null);
+  }
+  
+  bool _removeItemRecursive(String itemId, List<ProjectItem> list) {
+    for (int i = 0; i < list.length; i++) {
+      if (list[i].id == itemId) {
+        list.removeAt(i);
+        return true;
+      }
+      if (_removeItemRecursive(itemId, list[i].subtasks)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _checkParentCompletion(List<ProjectItem> list) {
+    for (var item in list) {
+      if (item.subtasks.isNotEmpty) {
+        _checkParentCompletion(item.subtasks);
+        item.isCompleted = item.subtasks.every((sub) => sub.isCompleted);
+      }
+    }
   }
 }

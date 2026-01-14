@@ -1,10 +1,9 @@
+import 'package:bonfire/bonfire.dart' as bonfire;
 import 'package:bonfire/bonfire.dart';
+import 'package:bonfire/map/base/layer.dart';
 import 'package:flutter/material.dart';
-// Si tienes un provider para guardar la clase, impórtalo aquí:
-// import 'package:provider/provider.dart';
-// import '../../logic/game_provider.dart';
 
-import '../game/map_generator.dart';
+// --- IMPORTA TU JUGADOR Y TUS OBJETOS ---
 import '../game/grimorio_player.dart';
 import '../game/objects.dart';
 import '../widgets/retro_dpad.dart';
@@ -20,167 +19,132 @@ class _GameMapScreenState extends State<GameMapScreen> {
   bool _loading = true;
   late WorldMap _map;
   late GrimorioPlayer _player;
-  List<GameComponent> _decorations = []; 
+  final List<GameComponent> _decorations = [];
+
+  // Usamos un tamaño más pequeño para probar rápido (15x15)
+  final int gridSize = 15;
+  final double tileSize = 32.0;
 
   @override
   void initState() {
     super.initState();
-    _initGame();
+    _generateMapAndPlayer();
   }
 
-  void _reloadMap() {
-    setState(() {
-      _loading = true;
-      _decorations.clear();
-    });
-    Future.delayed(const Duration(milliseconds: 100), () {
-      _initGame();
-    });
-  }
+  Future<void> _generateMapAndPlayer() async {
+    print("🛠️ INICIANDO MODO DEPURACIÓN...");
 
-  Future<void> _initGame() async {
-    print("🔄 [RELOAD] Generando nuevo mapa...");
+    // 1. GENERAR LOSETAS (TILES)
+    List<bonfire.Tile> tiles = [];
     
-    MapData mapData = MapGenerator.generateMapData(null); 
+    // ⚠️ TRUCO: Usamos la imagen del PLAYER para el suelo.
+    // Como confirmaste que el player se ve, si el suelo se ve, es que tu archivo floor.png está roto.
+    // Ajusta esta ruta a la de tu personaje: 'characters/bettle/bettle_idle.png'
+    String debugImage = 'characters/bettle/bettle_idle.png'; 
     
-    var bonfireAssets = await MapGenerator.buildBonfireComponents(mapData);
-    _map = bonfireAssets['map'];
-    Vector2 spawnPos = bonfireAssets['playerSpawn'];
-    
-    // === CAMBIO IMPORTANTE AQUÍ ===
-    // Antes estaba 'wolf'. Lo cambiamos a 'bettle' para que coincida con tu carpeta.
-    // Si usas GameProvider, descomenta la siguiente línea:
-    // final charClass = context.read<GameProvider>().character.classType; 
-    final charClass = 'bettle'; 
-    
-    print("🐞 [DEBUG] Cargando personaje clase: $charClass en $spawnPos");
+    // Ruta del muro (si tienes dudas, usa la del player también)
+    String wallImage = 'maps/biome_forest/wall.png';
 
-    _player = GrimorioPlayer(position: spawnPos, characterClass: charClass);
+    for (int y = 0; y < gridSize; y++) {
+      for (int x = 0; x < gridSize; x++) {
+        double px = x * tileSize;
+        double py = y * tileSize;
 
-    for (int y = 0; y < MapGenerator.gridSize; y++) {
-      for (int x = 0; x < MapGenerator.gridSize; x++) {
-        String type = mapData.grid[y][x];
-        Vector2 pos = Vector2(x * 32.0, y * 32.0);
-        
-        if (type == 'enemy') {
-          _decorations.add(GrimorioEnemy(position: pos));
-        } else if (['tavern', 'dungeon', 'boss'].contains(type)) {
-          _decorations.add(InteractiveStructure(
-            position: pos,
-            spritePath: 'maps/biome_forest/$type.png',
-            type: type,
-            onInteract: _handleInteraction,
+        // BORDES = PARED
+        if (x == 0 || x == gridSize - 1 || y == 0 || y == gridSize - 1) {
+          tiles.add(bonfire.Tile(
+            x: px, y: py, width: tileSize, height: tileSize,
+            sprite: bonfire.TileSprite(path: wallImage), 
+            collisions: [
+              RectangleHitbox(size: Vector2(tileSize, tileSize), isSolid: true)
+            ],
+          ));
+        } 
+        // INTERIOR = SUELO (Usando imagen del Player para probar)
+        else {
+          tiles.add(bonfire.Tile(
+            x: px, y: py, width: tileSize, height: tileSize,
+            sprite: bonfire.TileSprite(path: debugImage),
           ));
         }
       }
     }
 
-    if (mounted) {
-      setState(() {
-        _loading = false;
-      });
-    }
-  }
+    print("✅ Mapa generado: ${tiles.length} losetas.");
 
-  void _handleInteraction(String type) {
-    debugPrint("Interactuando con: $type");
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Has encontrado: $type")),
+    // 2. CREAR MAPA
+    _map = WorldMap([
+      Layer(id: 0, tiles: tiles),
+    ]);
+
+    // 3. JUGADOR (En el centro 5,5)
+    Vector2 spawnPos = Vector2(5 * tileSize, 5 * tileSize);
+    _player = GrimorioPlayer(
+      position: spawnPos,
+      characterClass: 'bettle',
     );
+
+    // 4. ALGUNOS OBJETOS
+    // Ponemos un Boss en la 3,3 para ver si se carga
+    _decorations.add(InteractiveStructure(
+      position: Vector2(3 * tileSize, 3 * tileSize),
+      spritePath: 'maps/biome_forest/boss.png',
+      type: 'boss',
+      onInteract: (_) {},
+    ));
+
+    setState(() {
+      _loading = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // === FONDO DE DIAGNÓSTICO ===
-      // Si ves este AZUL, es que el mapa (Suelo) no se está dibujando.
-      backgroundColor: Colors.blueAccent, 
-      
-      floatingActionButton: FloatingActionButton(
-        onPressed: _loading ? null : _reloadMap,
-        backgroundColor: const Color(0xFF5D4037), 
-        child: _loading 
-            ? const CircularProgressIndicator(color: Colors.white)
-            : const Icon(Icons.refresh, color: Color(0xFFD4AF37)), 
-      ),
-      
-      body: _loading 
-        ? const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+      backgroundColor: Colors.grey[800], // Fondo gris para contrastar
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Stack(
               children: [
-                CircularProgressIndicator(color: Color(0xFFD4AF37)),
-                SizedBox(height: 20),
-                Text("Generando Mundo...", style: TextStyle(color: Colors.white)),
+                BonfireWidget(
+                  map: _map,
+                  player: _player,
+                  components: _decorations,
+                  
+                  // 🟢 DEBUG VISUAL ACTIVADO
+                  // Verás cajas rojas en los muros y cajas del jugador
+                  showCollisionArea: true, 
+                  
+                  backgroundColor: const Color(0xFFFDF5E6), // Color Crema
+                  cameraConfig: CameraConfig(
+                    zoom: 1.5,
+                    moveOnlyMapArea: true, // <--- ESTO EVITA QUE TE VAYAS AL INFINITO
+                  ),
+                  onReady: (game) {
+                    game.camera.moveToPlayerAnimated(zoom: 1.5);
+                  },
+                ),
+                // Cruceta
+                Positioned(
+                  bottom: 40, left: 40,
+                  child: RetroDpad(
+                    onDirectionChanged: (dir) => _player.moveFromUi(dir),
+                    onReleased: () => _player.stopMoveFromUi(),
+                  ),
+                ),
+                // Botón Reload
+                Positioned(
+                  top: 40, right: 20,
+                  child: FloatingActionButton.small(
+                    onPressed: () {
+                      setState(() => _loading = true);
+                      _generateMapAndPlayer();
+                    },
+                    child: const Icon(Icons.refresh),
+                  ),
+                )
               ],
             ),
-          )
-        : Stack(
-            children: [
-              BonfireWidget(
-                map: _map,
-                player: _player,
-                components: _decorations,
-                
-                // === DEBUG VISUAL ===
-                // True = Ver cajas verdes/rojas (para comprobar que el objeto existe aunque la imagen falle)
-                showCollisionArea: true, 
-                
-                cameraConfig: CameraConfig(
-                  zoom: 1.5,
-                  moveOnlyMapArea: false, 
-                  speed: 2.0, 
-                ),
-                
-                // === FONDO TRANSPARENTE ===
-                // Esto permite ver el AZUL del Scaffold si el mapa falla.
-                backgroundColor: Colors.transparent,
-                
-                onReady: (game) {
-                   game.camera.moveToPlayerAnimated(zoom: 1.5);
-                },
-              ),
-
-              // HUD SUPERIOR
-              Positioned(
-                top: 40, left: 20, right: 20,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _buildStatBadge(Icons.favorite, Colors.red, "100 HP"),
-                    _buildStatBadge(Icons.star, Colors.amber, "Lvl 5"),
-                  ],
-                ),
-              ),
-
-              // CONTROLES
-              Positioned(
-                bottom: 40, left: 40,
-                child: RetroDpad(
-                  onDirectionChanged: (dir) => _player.moveFromUi(dir),
-                  onReleased: () => _player.stopMoveFromUi(),
-                ),
-              ),
-            ],
-          ),
-    );
-  }
-
-  Widget _buildStatBadge(IconData icon, Color color, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.7),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFD4AF37)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 8),
-          Text(text, style: const TextStyle(color: Colors.white, fontFamily: 'Cinzel', fontWeight: FontWeight.bold)),
-        ],
-      ),
     );
   }
 }

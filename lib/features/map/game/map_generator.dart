@@ -1,168 +1,78 @@
 import 'dart:math';
 import 'package:bonfire/bonfire.dart';
-import 'package:flutter/material.dart' hide Layer; // Ocultamos Layer de Material
-
-// IMPORTACIÓN EXPLÍCITA DE LA CLASE LAYER DE BONFIRE
-import 'package:bonfire/map/base/layer.dart'; 
-
-class MapData {
-  final int seed;
-  final List<List<String>> grid;
-
-  MapData({required this.seed, required this.grid});
-
-  Map<String, dynamic> toJson() => {'seed': seed, 'grid': grid};
-  
-  factory MapData.fromJson(Map<String, dynamic> json) {
-    var gridList = (json['grid'] as List).map((row) => List<String>.from(row)).toList();
-    return MapData(seed: json['seed'], grid: gridList);
-  }
-}
+import 'package:bonfire/map/base/layer.dart';
+import 'package:flutter/material.dart';
 
 class MapGenerator {
   static const int gridSize = 25;
   static const double tileSize = 32.0;
 
-  static MapData generateMapData(int? seed) {
-    print("🎲 [DEBUG] Generando matriz lógica del mapa...");
-    int finalSeed = seed ?? DateTime.now().millisecondsSinceEpoch;
-    Random r = Random(finalSeed);
-    
-    List<List<String>> grid = List.generate(
-      gridSize, 
-      (_) => List.generate(gridSize, (_) => 'floor')
-    );
-
-    // Muros perimetrales
-    for (int i = 0; i < gridSize; i++) {
-      for (int j = 0; j < gridSize; j++) {
-        if (i == 0 || i == gridSize - 1 || j == 0 || j == gridSize - 1) {
-          grid[i][j] = 'wall';
-        }
-      }
-    }
-
-    Vector2 getEmptyPos() {
-      int x, y;
-      do {
-        x = r.nextInt(gridSize - 2) + 1;
-        y = r.nextInt(gridSize - 2) + 1;
-      } while (grid[y][x] != 'floor');
-      return Vector2(x.toDouble(), y.toDouble());
-    }
-
-    // Generación lógica de posiciones
-    Vector2 startPos = getEmptyPos();
-    grid[startPos.y.toInt()][startPos.x.toInt()] = 'start';
-
-    Vector2 bossPos = getEmptyPos();
-    grid[bossPos.y.toInt()][bossPos.x.toInt()] = 'boss';
-
-    Vector2 tavernPos = getEmptyPos();
-    grid[tavernPos.y.toInt()][tavernPos.x.toInt()] = 'tavern';
-
-    Vector2 dungeonPos = getEmptyPos();
-    grid[dungeonPos.y.toInt()][dungeonPos.x.toInt()] = 'dungeon';
-
-    int enemyCount = 4 + r.nextInt(2);
-    for (int i = 0; i < enemyCount; i++) {
-      Vector2 enemyPos = getEmptyPos();
-      grid[enemyPos.y.toInt()][enemyPos.x.toInt()] = 'enemy';
-    }
-
-    print("✅ [DEBUG] Matriz generada. Seed: $finalSeed");
-    return MapData(seed: finalSeed, grid: grid);
-  }
-
-  static Future<Map<String, dynamic>> buildBonfireComponents(MapData data) async {
-    print("🏗️ [DEBUG] Iniciando construcción visual (Tiles)...");
-    
+  // Generamos los Tiles (Suelo y Paredes) y devolvemos la info de spawns
+  static Future<Map<String, dynamic>> buildMap() async {
     List<Tile> tiles = [];
-    Vector2 playerSpawn = Vector2(32, 32); 
+    List<GameComponent> decorations = [];
+    Vector2 playerSpawn = Vector2(5 * tileSize, 5 * tileSize); // Posición segura inicial
 
-    // RUTA QUE DEBE COINCIDIR CON PUBSPEC.YAML
-    const String pathMap = 'maps/biome_forest'; 
-    print("📂 [DEBUG] Usando ruta de assets: assets/images/$pathMap");
+    // RUTAS (Asegúrate que coinciden con tus carpetas reales)
+    const String pathFloor = 'maps/biome_forest/floor.png';
+    const String pathWall  = 'maps/biome_forest/wall.png';
+    const String pathStart = 'maps/biome_forest/start.png';
+    
+    // Matriz auxiliar para saber qué posiciones están libres para enemigos
+    List<Vector2> freeSpots = [];
 
-    int countSuelos = 0;
-    int countMuros = 0;
-    bool spawnEncontrado = false;
-
+    // --- 1. GENERAR TERRENO (25x25) ---
     for (int y = 0; y < gridSize; y++) {
       for (int x = 0; x < gridSize; x++) {
-        String type = data.grid[y][x];
         double posX = x * tileSize;
         double posY = y * tileSize;
-        
-        // --- SUELO (Capa base) ---
-        if (type != 'wall') {
-          tiles.add(Tile(
-            x: posX,
-            y: posY,
-            width: tileSize,
-            height: tileSize,
-            sprite: TileSprite(path: '$pathMap/floor.png'),
-          ));
-          countSuelos++;
-        }
+        Vector2 position = Vector2(posX, posY);
 
-        // --- MUROS ---
-        if (type == 'wall') {
+        bool isBorder = x == 0 || x == gridSize - 1 || y == 0 || y == gridSize - 1;
+
+        if (isBorder) {
+          // --- PARED (Bordes) ---
           tiles.add(Tile(
-            x: posX,
-            y: posY,
-            width: tileSize,
-            height: tileSize,
-            sprite: TileSprite(path: '$pathMap/wall.png'),
+            x: posX, y: posY, width: tileSize, height: tileSize,
+            sprite: TileSprite(path: pathWall),
             collisions: [
               RectangleHitbox(
-                size: Vector2(tileSize, tileSize), 
+                size: Vector2(tileSize, tileSize),
+                isSolid: true,
               )
             ],
           ));
-          countMuros++;
-        }
-
-        // --- SPAWN POINT ---
-        if (type == 'start') {
+        } else {
+          // --- SUELO (Interior) ---
           tiles.add(Tile(
-            x: posX,
-            y: posY,
-            width: tileSize,
-            height: tileSize,
-            sprite: TileSprite(path: '$pathMap/start.png'),
+            x: posX, y: posY, width: tileSize, height: tileSize,
+            sprite: TileSprite(path: pathFloor),
           ));
-          playerSpawn = Vector2(posX, posY);
-          spawnEncontrado = true;
-          print("📍 [DEBUG] Spawn point encontrado en: $playerSpawn");
+          
+          // Guardamos esta posición como "libre" para poner cosas luego
+          // (Evitamos la 5,5 que es donde spawnea el jugador)
+          if (x != 5 || y != 5) {
+            freeSpots.add(position);
+          }
         }
       }
     }
 
-    // --- LOGS DE DIAGNÓSTICO ---
-    print("📊 [DEBUG] Resumen de generación:");
-    print("   - Suelos generados: $countSuelos");
-    print("   - Muros generados: $countMuros");
-    print("   - Total tiles: ${tiles.length}");
-    
-    if (tiles.isEmpty) {
-      print("🚨 [ERROR CRÍTICO] ¡La lista de tiles está vacía! El mapa será invisible.");
-    } else {
-      print("✅ [DEBUG] Lista de tiles creada correctamente.");
-    }
+    // --- 2. POSICIONAR OBJETOS ESPECIALES ---
+    // Sacamos posiciones aleatorias de la lista de libres
+    freeSpots.shuffle(); 
 
-    if (!spawnEncontrado) {
-      print("⚠️ [WARNING] No se encontró la casilla 'start'. El personaje aparecerá en (32,32).");
-    }
+    // Start (Visual debajo del jugador)
+    tiles.add(Tile(
+       x: 5 * tileSize, y: 5 * tileSize, width: tileSize, height: tileSize,
+       sprite: TileSprite(path: pathStart),
+    ));
 
+    // Devolvemos los datos para que la pantalla los procese
     return {
-      'map': WorldMap([
-        Layer(
-          id: 0, 
-          tiles: tiles,
-        )
-      ]),
+      'map': WorldMap([Layer(id: 0, tiles: tiles)]),
       'playerSpawn': playerSpawn,
+      'freeSpots': freeSpots, // Pasamos los huecos libres para poner enemigos/taberna
     };
   }
 }

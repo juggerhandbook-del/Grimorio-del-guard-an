@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../core/utils/date_helpers.dart';
@@ -20,97 +21,69 @@ class TaskProvider extends ChangeNotifier {
     CategoryModel(id: 'study', name: 'Estudio', colorValue: Colors.orange.value),
   ];
 
-  void loadTasks() {
-    _tasks = _repository.getTasks();
+  Future<void> loadTasks() async {
+    _tasks = await _repository.loadTasks();
     notifyListeners();
   }
   
-  // --- MÉTODO 'getTasksByDate' MEJORADO Y A PRUEBA DE BALAS ---
   List<TaskModel> getTasksByDate(DateTime date) {
-    // Creamos una fecha "limpia" (sin hora) para las comparaciones
-    final cleanDate = DateTime(date.year, date.month, date.day);
-
     return _tasks.where((task) {
       switch (task.type) {
         case TaskType.single:
-          // Compara solo día, mes y año usando nuestro helper robusto
-          return DateHelpers.isSameDay(task.date, date);
-          
         case TaskType.recurring:
-          // La fecha de inicio de la recurrencia (también sin hora)
-          final startDate = DateTime(task.date.year, task.date.month, task.date.day);
-          
-          // La tarea se muestra si:
-          // 1. El día de la semana coincide.
-          // 2. La fecha seleccionada es igual o posterior a la fecha de inicio.
-          return task.recurringDays!.contains(date.weekday) && 
-                 !cleanDate.isBefore(startDate);
-
+          return DateHelpers.isSameDay(task.date, date);
         case TaskType.habit:
-          // Los hábitos se muestran siempre
           return true;
-          
-        default:
-          return false;
       }
     }).toList();
   }
 
   Future<void> addTask({
-    required String title,
-    required String description,
-    required DateTime date,
-    required TaskType type,
-    required TaskDifficulty difficulty,
-    String? categoryId,
-    List<int>? recurringDays,
-    int habitTargetCount = 1,
+    required String title, required String description, required DateTime date,
+    required TaskType type, required TaskDifficulty difficulty,
+    String? categoryId, List<int>? recurringDays,
+    int habitTargetCount = 1, String? associatedStat,
   }) async {
     switch (type) {
       case TaskType.single:
-        _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId));
+        _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, associatedStat: associatedStat));
         break;
       case TaskType.recurring:
         final recurringId = _uuid.v4();
-        for (int i = 0; i < 28; i++) {
+        for (int i = 0; i < 90; i++) {
           final futureDate = date.add(Duration(days: i));
           if (recurringDays!.contains(futureDate.weekday)) {
-            _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: futureDate, type: type, difficulty: difficulty, categoryId: categoryId, recurringId: recurringId, recurringDays: recurringDays));
+            _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: futureDate, type: type, difficulty: difficulty, categoryId: categoryId, recurringId: recurringId, recurringDays: recurringDays, associatedStat: associatedStat));
           }
         }
         break;
       case TaskType.habit:
-        _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, habitTargetCount: habitTargetCount));
+        _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, habitTargetCount: habitTargetCount, associatedStat: associatedStat));
         break;
     }
-    
     notifyListeners();
     await _save();
   }
 
   Future<void> updateTask(TaskModel updatedTask, ActionScope scope) async {
     if (updatedTask.type == TaskType.recurring && scope == ActionScope.allFuture) {
-      final tasksToUpdate = _tasks.where((t) => 
-        t.recurringId == updatedTask.recurringId && !t.date.isBefore(updatedTask.date)
-      ).toList();
-
+      final tasksToUpdate = _tasks.where((t) => t.recurringId == updatedTask.recurringId && !t.date.isBefore(updatedTask.date)).toList();
       for (var task in tasksToUpdate) {
         task.title = updatedTask.title;
         task.description = updatedTask.description;
         task.difficulty = updatedTask.difficulty;
         task.categoryId = updatedTask.categoryId;
+        task.associatedStat = updatedTask.associatedStat;
       }
     } else {
       final index = _tasks.indexWhere((t) => t.id == updatedTask.id);
-      if (index != -1) {
-        _tasks[index] = updatedTask;
-      }
+      if (index != -1) _tasks[index] = updatedTask;
     }
-
     notifyListeners();
     await _save();
   }
 
+  // ¡HECHIZO SELLADO!
   Future<bool> completeTask(String taskId, DateTime date) async {
     final index = _tasks.indexWhere((t) => t.id == taskId);
     if (index == -1) return false;
@@ -137,6 +110,8 @@ class TaskProvider extends ChangeNotifier {
     
     notifyListeners();
     await _save();
+
+    // ¡CORRECCIÓN! Se añade el veredicto final para cumplir la promesa del hechizo.
     return true;
   }
   
@@ -146,7 +121,6 @@ class TaskProvider extends ChangeNotifier {
     } else {
       _tasks.removeWhere((t) => t.id == task.id);
     }
-
     notifyListeners();
     await _save();
   }

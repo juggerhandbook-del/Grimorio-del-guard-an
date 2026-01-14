@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-// Enums para mantener el código limpio y legible
+// Enums (sin cambios, perfectos como están)
 enum TaskType { single, recurring, habit }
 enum TaskDifficulty { easy, medium, hard }
 
@@ -8,28 +8,28 @@ class TaskModel {
   final String id;
   String title;
   String description;
-  DateTime date; // Para single/recurring es la fecha, para habit es el día que se trackea
+  DateTime date;
   
   final TaskType type;
-  TaskDifficulty difficulty; // <--- CORRECCIÓN: 'final' eliminado
-  String? categoryId;      // <--- CORRECCIÓN: 'final' eliminado
+  TaskDifficulty difficulty;
+  String? categoryId;
   
-  // Para Tareas Recurrentes
+  List<int>? recurringDays;
   final String? recurringId;
-  List<int>? recurringDays; // <--- CORRECCIÓN: 'final' eliminado
 
-  // Para Hábitos (simplificado)
   int habitTargetCount;
   int habitCurrentCount;
 
   bool isCompleted;
+  
+  String? associatedStat; // ¡NUEVO! Vincula la tarea a 'FUE', 'INT', etc.
 
   TaskModel({
     required this.id,
     required this.title,
     this.description = '',
     required this.date,
-    required this.type, // El tipo no se cambia, se queda final
+    required this.type,
     required this.difficulty,
     this.categoryId,
     this.recurringId,
@@ -37,9 +37,10 @@ class TaskModel {
     this.habitTargetCount = 1,
     this.habitCurrentCount = 0,
     this.isCompleted = false,
+    this.associatedStat, // Añadido al constructor
   });
 
-  // --- SERIALIZACIÓN (CONVERSIÓN A/DESDE JSON) ---
+  // --- SERIALIZACIÓN ---
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -54,6 +55,7 @@ class TaskModel {
       'habitTargetCount': habitTargetCount,
       'habitCurrentCount': habitCurrentCount,
       'isCompleted': isCompleted,
+      'associatedStat': associatedStat, // ¡IMPORTANTE! Añadido a la serialización
     };
   }
 
@@ -71,6 +73,8 @@ class TaskModel {
       habitTargetCount: map['habitTargetCount'] ?? 1,
       habitCurrentCount: map['habitCurrentCount'] ?? 0,
       isCompleted: map['isCompleted'] ?? false,
+      // ¡IMPORTANTE! Deserializamos el campo de estadística asociada
+      associatedStat: map['associatedStat'], 
     );
   }
 
@@ -78,11 +82,16 @@ class TaskModel {
   factory TaskModel.fromJson(String source) => TaskModel.fromMap(json.decode(source));
 }
 
-// Modelo para las Categorías
+// CategoryModel no necesita cambios
 class CategoryModel {
   final String id;
   final String name;
   final int colorValue; // Guardamos el color como un entero
 
-  CategoryModel({required this.id, required this.name, required this.colorValue});
+  // El constructor DEBE tener estos parámetros nombrados y requeridos
+  CategoryModel({
+    required this.id,
+    required this.name,
+    required this.colorValue,
+  });
 }

@@ -5,7 +5,7 @@ import '../data/repositories/character_repository.dart';
 
 class GameProvider extends ChangeNotifier {
   final CharacterRepository _repository = CharacterRepository();
-  
+
   CharacterModel? _character;
   CharacterModel? get character => _character;
 
@@ -18,13 +18,21 @@ class GameProvider extends ChangeNotifier {
 
   Future<void> createCharacter(String name, String totemClass) async {
     int baseHp = 100;
-    
+
     switch (totemClass) {
-      case 'Oso': baseHp = 150; break;
-      case 'Búho': baseHp = 80; break;
-      case 'Escarabajo': baseHp = 120; break;
+      case 'Oso':
+        baseHp = 150;
+        break;
+      case 'Búho':
+        baseHp = 80;
+        break;
+      case 'Escarabajo':
+        baseHp = 120;
+        break;
       case 'Lobo':
-      default: baseHp = 100; break;
+      default:
+        baseHp = 100;
+        break;
     }
 
     _character = CharacterModel(
@@ -34,7 +42,7 @@ class GameProvider extends ChangeNotifier {
       currentHp: baseHp,
       maxXp: AppConstants.defaultMaxXp,
     );
-    
+
     await _save();
   }
 
@@ -51,9 +59,9 @@ class GameProvider extends ChangeNotifier {
     if (_character == null) return;
     _character!.currentXp -= _character!.maxXp;
     _character!.level++;
-    
+
     _character!.maxXp = _character!.maxXp * AppConstants.levelUpXpMultiplier;
-    
+
     _character!.maxHp += 10;
     _character!.currentHp = _character!.maxHp;
     _character!.orbs += AppConstants.orbsPerLevel;
@@ -82,7 +90,7 @@ class GameProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
-  
+
   Future<void> deleteCharacter() async {
     await _repository.deleteCharacter();
     _character = null;
