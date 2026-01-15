@@ -1,3 +1,5 @@
+// lib/presentation/screens/settings/settings_screen.dart (Versión Completa y Modificada)
+
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Asegúrate de que estos imports coincidan con tu estructura
 import '../../../core/theme/app_colors.dart';
 import '../../../logic/game_provider.dart';
 import '../../character/screen/character_creation_screen.dart';
@@ -31,6 +32,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final Map<String, dynamic> backupMap = {};
     
     for (String key in prefs.getKeys()) {
+      // ¡CAMBIO CLAVE 1: EL HECHIZO DE EXCLUSIÓN!
+      // Ignoramos la clave del mapa para que no se incluya en el respaldo.
+      // Si tu clave es diferente, cámbiala aquí.
+      if (key == 'revealed_tiles') {
+        continue; // Saltar esta clave y continuar con la siguiente
+      }
       backupMap[key] = prefs.get(key);
     }
 
@@ -47,7 +54,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text("Copia este código y guárdalo en un lugar seguro.", style: GoogleFonts.cinzel(color: AppColors.brownLeather)),
+            Text("Copia este código y guárdalo. El progreso del mapa NO se incluirá.", textAlign: TextAlign.center, style: GoogleFonts.cinzel(color: AppColors.brownLeather)),
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(8),
@@ -83,7 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text("ADVERTENCIA: Esto sobrescribirá tus datos actuales.", 
+            Text("ADVERTENCIA: Se sobrescribirán tus datos actuales y se reiniciará el mapa.", 
               style: GoogleFonts.cinzel(fontSize: 12, color: kColorBlood, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             TextField(
@@ -121,11 +128,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   else if (entry.value is List) await prefs.setStringList(entry.key, List<String>.from(entry.value));
                 }
 
+                // ¡CAMBIO CLAVE 2: EL RITUAL DEL RENACIMIENTO!
+                // Después de restaurar los datos, forzamos el reinicio del mapa.
+                await gameProvider.resetMapState();
+
+                // Finalmente, cargamos el personaje con los datos restaurados y el mapa ya reseteado.
                 await gameProvider.loadCharacter();
 
                 if (!mounted) return;
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("¡Grimorio restaurado!")));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("¡Grimorio restaurado! Un nuevo mundo te aguarda.")));
 
               } catch (e) {
                 if (!mounted) return;
@@ -167,7 +179,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Usamos read porque las acciones son puntuales, no necesitamos redibujar toda la pantalla si cambia el provider
     final gameProvider = context.read<GameProvider>();
 
     return Scaffold(

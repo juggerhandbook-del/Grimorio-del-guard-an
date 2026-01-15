@@ -1,4 +1,7 @@
+// lib/logic/game_provider.dart (Versión Completa y Modificada)
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // Necesitamos esto para el reseteo
 import '../core/constants/app_constants.dart';
 import '../data/models/character_model.dart';
 import '../data/repositories/character_repository.dart';
@@ -43,6 +46,8 @@ class GameProvider extends ChangeNotifier {
       maxXp: AppConstants.defaultMaxXp,
     );
 
+    // Al crear un personaje, también creamos el mapa inicial
+    await resetMapState();
     await _save();
   }
 
@@ -82,6 +87,17 @@ class GameProvider extends ChangeNotifier {
     _character!.orbs -= amount;
     _save();
     return true;
+  }
+
+  // ¡NUEVO! HECHIZO PARA REINICIAR EL MUNDO
+  /// Restaura el estado del mapa a su configuración inicial.
+  /// Se invoca al importar datos para asegurar que el jugador comience en un mundo nuevo.
+  Future<void> resetMapState() async {
+    final prefs = await SharedPreferences.getInstance();
+    // La clave 'revealed_tiles' es la que debemos usar.
+    // Creamos un mapa nuevo con solo la loseta central visible.
+    await prefs.setStringList('revealed_tiles', ['12,12']);
+    // No es necesario notificar a los listeners aquí, ya que la carga del personaje lo hará.
   }
 
   Future<void> _save() async {

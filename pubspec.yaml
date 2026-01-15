@@ -55,5 +55,9 @@ flutter:
     - assets/images/
     - assets/images/characters/
     - assets/images/characters/bettle/
+    - assets/images/characters/wolf/
+    - assets/images/characters/bear/
+    - assets/images/characters/owl/
     - assets/images/maps/
     - assets/images/maps/biome_forest/
+    - assets/images/maps/biome_forest/enemies/

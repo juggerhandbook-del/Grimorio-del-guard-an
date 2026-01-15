@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../core/utils/date_helpers.dart';
 import '../data/models/task_model.dart';
-// Asegúrate de que esta ruta sea correcta según tu estructura
 import '../data/repositories/task_repository.dart'; 
 
 enum ActionScope { single, allFuture }
@@ -14,7 +13,7 @@ class TaskProvider extends ChangeNotifier {
   List<TaskModel> _tasks = [];
   List<TaskModel> get tasks => _tasks;
 
-  // CORRECCIÓN: Usamos .toARGB32() para evitar advertencias de 'deprecated'
+  // Corrección: Usamos .toARGB32() para evitar advertencias de 'deprecated'
   final List<CategoryModel> categories = [
     CategoryModel(id: 'work', name: 'Trabajo', colorValue: Colors.blue.toARGB32()),
     CategoryModel(id: 'personal', name: 'Personal', colorValue: Colors.green.toARGB32()),
@@ -27,9 +26,7 @@ class TaskProvider extends ChangeNotifier {
     notifyListeners();
   }
   
-  // --- MÉTODO MODIFICADO PARA ORDENAR POR HORA ---
   List<TaskModel> getTasksByDate(DateTime date) {
-    // 1. Filtramos las tareas del día
     final tasksForDay = _tasks.where((task) {
       switch (task.type) {
         case TaskType.single:
@@ -38,14 +35,22 @@ class TaskProvider extends ChangeNotifier {
         case TaskType.habit:
           return true;
       }
+    }).map((task) {
+      if (task.type == TaskType.habit && !DateHelpers.isSameDay(task.date, date)) {
+        return task.copyWith(
+          isCompleted: false,
+          habitCurrentCount: 0,
+        );
+      }
+      return task;
     }).toList();
 
-    // 2. ¡NUEVO! Ordenamos cronológicamente (las más tempranas primero)
-    // DateTime.compareTo compara fecha y hora.
     tasksForDay.sort((a, b) => a.date.compareTo(b.date));
 
     return tasksForDay;
   }
+
+  // --- CUERPO COMPLETO DE LOS MÉTODOS ---
 
   Future<void> addTask({
     required String title, required String description, required DateTime date,
@@ -92,6 +97,7 @@ class TaskProvider extends ChangeNotifier {
     await _save();
   }
 
+  // CORRECCIÓN: Implementación completa para resolver el error
   Future<bool> completeTask(String taskId, DateTime date) async {
     final index = _tasks.indexWhere((t) => t.id == taskId);
     if (index == -1) return false;
@@ -100,7 +106,7 @@ class TaskProvider extends ChangeNotifier {
     switch (task.type) {
       case TaskType.single:
       case TaskType.recurring:
-        if (task.isCompleted) return false;
+        if (task.isCompleted) return false; // Evita ganar XP múltiples veces
         task.isCompleted = true;
         break;
       case TaskType.habit:
@@ -118,7 +124,7 @@ class TaskProvider extends ChangeNotifier {
     
     notifyListeners();
     await _save();
-    return true;
+    return true; // Devuelve true para indicar que la operación fue exitosa
   }
   
   Future<void> deleteTask(TaskModel task, ActionScope scope) async {
@@ -136,7 +142,6 @@ class TaskProvider extends ChangeNotifier {
   }
 
   // --- MÉTODOS ESTADÍSTICOS ---
-
   List<int> getWeeklyStats() {
     final now = DateTime.now();
     final startOfWeek = now.subtract(Duration(days: now.weekday - 1));

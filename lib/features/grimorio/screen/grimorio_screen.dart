@@ -106,7 +106,6 @@ class _GrimorioScreenState extends State<GrimorioScreen> {
       ),
       body: Column(
         children: [
-          // --- CALENDARIO CON TODOS SUS PARÁMETROS ---
           TableCalendar(
             locale: 'es_ES',
             firstDay: DateTime.utc(2020, 1, 1),
@@ -165,7 +164,6 @@ class _GrimorioScreenState extends State<GrimorioScreen> {
     );
   }
 
-  // CORRECCIÓN: Añadido el 'return'
   Widget _buildEmptyState() {
     return Center(
       child: Column(
