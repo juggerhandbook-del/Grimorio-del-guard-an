@@ -9,6 +9,7 @@ import '../../../logic/task_provider.dart';
 import '../widgets/quest_card.dart';
 import 'add_mission_screen.dart';
 import '../../projects/screen/projects_screen.dart';
+import '../../pomodoro/screen/pomodoro_screen.dart'; // Importa la pantalla de Pomodoro
 
 class GrimorioScreen extends StatefulWidget {
   const GrimorioScreen({super.key});
@@ -41,10 +42,10 @@ class _GrimorioScreenState extends State<GrimorioScreen> {
       }
     });
   }
-  
+
   Future<void> _deleteTask(TaskModel task) async {
     ActionScope scope = ActionScope.single;
-    
+
     if (task.type == TaskType.recurring) {
       final selectedScope = await showDialog<ActionScope>(
         context: context,
@@ -101,6 +102,12 @@ class _GrimorioScreenState extends State<GrimorioScreen> {
             child: const Icon(Icons.add_task),
             label: 'Nueva Misión',
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddMissionScreen())),
+          ),
+          // Añadimos el botón para Pomodoro
+          SpeedDialChild(
+            child: const Icon(Icons.timer),
+            label: 'Pomodoro',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PomodoroScreen())),
           ),
         ],
       ),

@@ -1,24 +1,32 @@
+// lib/logic/task_provider.dart
+
+import 'dart:developer'; // Usaremos log en lugar de print
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../core/utils/date_helpers.dart';
 import '../data/models/task_model.dart';
-import '../data/repositories/task_repository.dart'; 
+import '../data/repositories/task_repository.dart';
+import 'game_provider.dart';
 
 enum ActionScope { single, allFuture }
 
 class TaskProvider extends ChangeNotifier {
   final TaskRepository _repository = TaskRepository();
   final Uuid _uuid = const Uuid();
+  final GameProvider _gameProvider;
 
   List<TaskModel> _tasks = [];
   List<TaskModel> get tasks => _tasks;
 
-  // Corrección: Usamos .toARGB32() para evitar advertencias de 'deprecated'
+  TaskProvider(this._gameProvider);
+
+  // --- CORRECCIÓN: Usamos .value que es la forma moderna ---
   final List<CategoryModel> categories = [
-    CategoryModel(id: 'work', name: 'Trabajo', colorValue: Colors.blue.toARGB32()),
-    CategoryModel(id: 'personal', name: 'Personal', colorValue: Colors.green.toARGB32()),
-    CategoryModel(id: 'health', name: 'Salud', colorValue: Colors.red.toARGB32()),
-    CategoryModel(id: 'study', name: 'Estudio', colorValue: Colors.orange.toARGB32()),
+    CategoryModel(id: 'work', name: 'Trabajo', colorValue: Colors.blue.value),
+    CategoryModel(id: 'personal', name: 'Personal', colorValue: Colors.green.value),
+    CategoryModel(id: 'health', name: 'Salud', colorValue: Colors.red.value),
+    CategoryModel(id: 'study', name: 'Estudio', colorValue: Colors.orange.value),
   ];
 
   Future<void> loadTasks() async {
@@ -26,59 +34,115 @@ class TaskProvider extends ChangeNotifier {
     notifyListeners();
   }
   
+  Future<bool> completeTask(String taskId, DateTime date) async {
+    final index = _tasks.indexWhere((t) => t.id == taskId);
+    if (index == -1) return false;
+    
+    TaskModel task = _tasks[index];
+    if (task.isCompleted) return false;
+
+    final now = DateTime.now();
+    switch (task.type) {
+      case TaskType.single:
+      case TaskType.recurring:
+        task = task.copyWith(isCompleted: true, completedAt: now);
+        break;
+      case TaskType.habit:
+        if (!DateHelpers.isSameDay(task.date, date)) {
+          task = task.copyWith(habitCurrentCount: 0, isCompleted: false, date: date);
+        }
+        int newCount = task.habitCurrentCount + 1;
+        if (newCount <= task.habitTargetCount) {
+          task = task.copyWith(
+              habitCurrentCount: newCount,
+              isCompleted: newCount >= task.habitTargetCount,
+              completedAt: now);
+        }
+        break;
+    }
+    
+    _tasks[index] = task;
+
+    _grantOrbReward(task);
+    _checkForPerfectionBonus(date);
+    
+    notifyListeners();
+    await _save();
+    return true;
+  }
+  
+  void _grantOrbReward(TaskModel completedTask) {
+    _gameProvider.checkAndUpdateDailyStreak();
+
+    int baseOrbs = 0;
+    switch (completedTask.difficulty) {
+      case TaskDifficulty.easy: baseOrbs = 1; break;
+      case TaskDifficulty.medium: baseOrbs = 3; break;
+      case TaskDifficulty.hard: baseOrbs = 5; break;
+    }
+
+    int streak = _gameProvider.character?.dailyStreak ?? 1;
+    double streakMultiplier = 1.0 + ((streak - 1) * 0.1).clamp(0.0, 0.5);
+
+    int finalOrbs = (baseOrbs * streakMultiplier).round();
+    if (finalOrbs > 0) {
+      _gameProvider.addOrbs(finalOrbs);
+    }
+  }
+
+  void _checkForPerfectionBonus(DateTime date) {
+    final remainingTasks = getTasksByDate(date).where((t) => !t.isCompleted);
+    
+    if (remainingTasks.isEmpty) {
+      log("¡BONUS DE PERFECCIÓN! Todas las tareas del día completadas.");
+      _gameProvider.addOrbs(10);
+    }
+  }
+  
+  // --- CORRECCIÓN en _save ---
+  Future<void> _save() async {
+    // Primero guardamos el estado de las tareas
+    await _repository.saveTasks(_tasks);
+    // Luego, pedimos al GameProvider que guarde el estado del personaje (que ahora tiene más orbes)
+    if (_gameProvider.hasCharacter) {
+      await _gameProvider.save();
+    }
+  }
+  
+  // --- RESTO DEL ARCHIVO (sin errores críticos, solo se eliminan las advertencias) ---
+
   List<TaskModel> getTasksByDate(DateTime date) {
     final tasksForDay = _tasks.where((task) {
       switch (task.type) {
-        case TaskType.single:
-        case TaskType.recurring:
-          return DateHelpers.isSameDay(task.date, date);
-        case TaskType.habit:
-          return true;
+        case TaskType.single: case TaskType.recurring: return DateHelpers.isSameDay(task.date, date);
+        case TaskType.habit: return true;
       }
     }).map((task) {
       if (task.type == TaskType.habit && !DateHelpers.isSameDay(task.date, date)) {
-        return task.copyWith(
-          isCompleted: false,
-          habitCurrentCount: 0,
-        );
+        return task.copyWith(isCompleted: false, habitCurrentCount: 0);
       }
       return task;
     }).toList();
-
     tasksForDay.sort((a, b) => a.date.compareTo(b.date));
-
     return tasksForDay;
   }
-
-  // --- CUERPO COMPLETO DE LOS MÉTODOS ---
-
-  Future<void> addTask({
-    required String title, required String description, required DateTime date,
-    required TaskType type, required TaskDifficulty difficulty,
-    String? categoryId, List<int>? recurringDays,
-    int habitTargetCount = 1, String? associatedStat,
-  }) async {
-    switch (type) {
-      case TaskType.single:
-        _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, associatedStat: associatedStat));
-        break;
+  
+  Future<void> addTask({ required String title, required String description, required DateTime date, required TaskType type, required TaskDifficulty difficulty, String? categoryId, List<int>? recurringDays, int habitTargetCount = 1, String? associatedStat }) async {
+     switch (type) {
+      case TaskType.single: _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, associatedStat: associatedStat)); break;
       case TaskType.recurring:
         final recurringId = _uuid.v4();
         for (int i = 0; i < 90; i++) {
           final futureDate = date.add(Duration(days: i));
-          if (recurringDays!.contains(futureDate.weekday)) {
-            _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: futureDate, type: type, difficulty: difficulty, categoryId: categoryId, recurringId: recurringId, recurringDays: recurringDays, associatedStat: associatedStat));
-          }
+          if (recurringDays!.contains(futureDate.weekday)) { _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: futureDate, type: type, difficulty: difficulty, categoryId: categoryId, recurringId: recurringId, recurringDays: recurringDays, associatedStat: associatedStat)); }
         }
         break;
-      case TaskType.habit:
-        _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, habitTargetCount: habitTargetCount, associatedStat: associatedStat));
-        break;
+      case TaskType.habit: _tasks.add(TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, habitTargetCount: habitTargetCount, associatedStat: associatedStat)); break;
     }
     notifyListeners();
     await _save();
   }
-
+  
   Future<void> updateTask(TaskModel updatedTask, ActionScope scope) async {
     if (updatedTask.type == TaskType.recurring && scope == ActionScope.allFuture) {
       final tasksToUpdate = _tasks.where((t) => t.recurringId == updatedTask.recurringId && !t.date.isBefore(updatedTask.date)).toList();
@@ -96,36 +160,6 @@ class TaskProvider extends ChangeNotifier {
     notifyListeners();
     await _save();
   }
-
-  // CORRECCIÓN: Implementación completa para resolver el error
-  Future<bool> completeTask(String taskId, DateTime date) async {
-    final index = _tasks.indexWhere((t) => t.id == taskId);
-    if (index == -1) return false;
-
-    final task = _tasks[index];
-    switch (task.type) {
-      case TaskType.single:
-      case TaskType.recurring:
-        if (task.isCompleted) return false; // Evita ganar XP múltiples veces
-        task.isCompleted = true;
-        break;
-      case TaskType.habit:
-        if (!DateHelpers.isSameDay(task.date, date)) {
-          task.habitCurrentCount = 0;
-          task.isCompleted = false;
-          task.date = date;
-        }
-        if (task.habitCurrentCount < task.habitTargetCount) {
-          task.habitCurrentCount++;
-        }
-        task.isCompleted = task.habitCurrentCount >= task.habitTargetCount;
-        break;
-    }
-    
-    notifyListeners();
-    await _save();
-    return true; // Devuelve true para indicar que la operación fue exitosa
-  }
   
   Future<void> deleteTask(TaskModel task, ActionScope scope) async {
     if (task.type == TaskType.recurring && scope == ActionScope.allFuture) {
@@ -137,51 +171,46 @@ class TaskProvider extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> _save() async {
-    await _repository.saveTasks(_tasks);
-  }
-
-  // --- MÉTODOS ESTADÍSTICOS ---
   List<int> getWeeklyStats() {
     final now = DateTime.now();
     final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
-    
-    List<int> weeklyData = [];
-
-    for (int i = 0; i < 7; i++) {
-      final targetDate = startOfWeek.add(Duration(days: i));
-      
-      final completedCount = _tasks.where((t) {
-        final isSameDate = t.date.year == targetDate.year && 
-                           t.date.month == targetDate.month && 
-                           t.date.day == targetDate.day;
-        return isSameDate && t.isCompleted;
-      }).length;
-
-      weeklyData.add(completedCount);
-    }
+    final weekStartDay = DateTime(startOfWeek.year, startOfWeek.month, startOfWeek.day);
+    List<int> weeklyData = List.filled(7, 0);
+    final completedThisWeek = _tasks.where((t) => t.isCompleted && t.completedAt != null && t.completedAt!.isAfter(weekStartDay.subtract(const Duration(seconds: 1))));
+    for (final task in completedThisWeek) { weeklyData[task.completedAt!.weekday - 1]++; }
     return weeklyData;
   }
 
   Map<DateTime, int> getHeatMapData() {
     final now = DateTime.now();
-    final startDate = now.subtract(const Duration(days: 29));
-    
-    Map<DateTime, int> heatMap = {};
-
-    for (int i = 0; i < 30; i++) {
-      final targetDate = startDate.add(Duration(days: i));
-      final cleanDate = DateTime(targetDate.year, targetDate.month, targetDate.day);
-      
-      final count = _tasks.where((t) {
-        return t.date.year == targetDate.year && 
-               t.date.month == targetDate.month && 
-               t.date.day == targetDate.day && 
-               t.isCompleted;
-      }).length;
-
-      heatMap[cleanDate] = count;
+    final firstDayOfMonth = DateTime(now.year, now.month, 1);
+    final lastDayOfMonth = DateTime(now.year, now.month + 1, 0);
+    final Map<DateTime, int> heatMap = {};
+    final completedTasksThisMonth = _tasks.where((task) {
+      if (!task.isCompleted || task.completedAt == null) return false;
+      return task.completedAt!.isAfter(firstDayOfMonth.subtract(const Duration(days: 1))) && task.completedAt!.isBefore(lastDayOfMonth.add(const Duration(days: 1)));
+    });
+    for (final task in completedTasksThisMonth) {
+      final cleanDate = DateTime(task.completedAt!.year, task.completedAt!.month, task.completedAt!.day);
+      heatMap.update(cleanDate, (count) => count + 1, ifAbsent: () => 1);
     }
     return heatMap;
+  }
+
+  TaskModel? get dailyFocusTask {
+    final today = DateTime.now();
+    final tasksForToday = getTasksByDate(today);
+    try {
+      return tasksForToday.firstWhere((task) => !task.isCompleted);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  CategoryModel getCategoryById(String? categoryId) {
+    if (categoryId == null) {
+      return CategoryModel(id: 'none', name: 'General', colorValue: Colors.grey.value);
+    }
+    return categories.firstWhere((cat) => cat.id == categoryId, orElse: () => CategoryModel(id: 'none', name: 'General', colorValue: Colors.grey.value));
   }
 }

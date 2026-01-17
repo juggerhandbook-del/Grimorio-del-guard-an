@@ -28,7 +28,7 @@ class MagicTimerRing extends StatelessWidget {
             color: AppColors.brownLeather.withOpacity(0.1),
           ),
         ),
-        
+
         // 2. El Anillo de Progreso
         SizedBox(
           width: 250,

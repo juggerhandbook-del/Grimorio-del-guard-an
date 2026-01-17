@@ -52,6 +52,17 @@ class ActivityChart extends StatelessWidget {
 
               return Column(
                 children: [
+                  // **MEJORA: Contador numérico de tareas**
+                  Text(
+                    count.toString(),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: count > 0 ? AppColors.brownLeather : Colors.grey[400],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+
                   // La Barra
                   Tooltip(
                     message: '$count gestas',
@@ -65,6 +76,7 @@ class ActivityChart extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  
                   // La Etiqueta del Día
                   Text(
                     days[index],

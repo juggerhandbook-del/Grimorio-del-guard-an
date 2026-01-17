@@ -21,6 +21,7 @@ class TaskModel {
   int habitCurrentCount;
 
   bool isCompleted;
+  final DateTime? completedAt; // <--- CAMPO AÑADIDO: Almacena cuándo se completó la tarea.
   
   String? associatedStat;
 
@@ -37,6 +38,7 @@ class TaskModel {
     this.habitTargetCount = 1,
     this.habitCurrentCount = 0,
     this.isCompleted = false,
+    this.completedAt, // <--- CAMPO AÑADIDO al constructor.
     this.associatedStat,
   });
 
@@ -53,6 +55,7 @@ class TaskModel {
     int? habitTargetCount,
     int? habitCurrentCount,
     bool? isCompleted,
+    DateTime? completedAt, // <--- CAMPO AÑADIDO a copyWith.
     String? associatedStat,
   }) {
     return TaskModel(
@@ -68,6 +71,7 @@ class TaskModel {
       habitTargetCount: habitTargetCount ?? this.habitTargetCount,
       habitCurrentCount: habitCurrentCount ?? this.habitCurrentCount,
       isCompleted: isCompleted ?? this.isCompleted,
+      completedAt: completedAt ?? this.completedAt, // <--- CAMPO AÑADIDO a copyWith.
       associatedStat: associatedStat ?? this.associatedStat,
     );
   }
@@ -78,7 +82,6 @@ class TaskModel {
       'id': id,
       'title': title,
       'description': description,
-      // CORRECCIÓN: El método correcto es toIso8601String()
       'date': date.toIso8601String(), 
       'type': type.name,
       'difficulty': difficulty.name,
@@ -88,6 +91,8 @@ class TaskModel {
       'habitTargetCount': habitTargetCount,
       'habitCurrentCount': habitCurrentCount,
       'isCompleted': isCompleted,
+      // <--- CAMPO AÑADIDO a la serialización. El `?.` evita errores si es nulo.
+      'completedAt': completedAt?.toIso8601String(), 
       'associatedStat': associatedStat,
     };
   }
@@ -106,6 +111,8 @@ class TaskModel {
       habitTargetCount: map['habitTargetCount'] ?? 1,
       habitCurrentCount: map['habitCurrentCount'] ?? 0,
       isCompleted: map['isCompleted'] ?? false,
+      // <--- CAMPO AÑADIDO a la deserialización. Comprueba si existe antes de intentar parsearlo.
+      completedAt: map['completedAt'] != null ? DateTime.parse(map['completedAt']) : null,
       associatedStat: map['associatedStat'], 
     );
   }

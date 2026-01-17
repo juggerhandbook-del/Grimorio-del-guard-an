@@ -24,6 +24,8 @@ dependencies:
   flutter_speed_dial: ^7.0.0
   graphview: ^1.2.0
   vector_math: ^2.1.4
+  flutter_local_notifications: ^17.0.0
+  timezone: ^0.9.2
 
 dev_dependencies:
   flutter_test:

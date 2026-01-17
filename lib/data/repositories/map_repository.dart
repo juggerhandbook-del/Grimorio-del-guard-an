@@ -72,4 +72,10 @@ class MapRepository {
     current.add("$x,${y-1}");
     await prefs.setStringList(_unlockedTilesKey, current.toList());
   }
+
+  /// NUEVO: Resetea la niebla eliminando la clave de persistencia
+  Future<void> resetMapFog() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_unlockedTilesKey);
+  }
 }

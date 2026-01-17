@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:graphview/GraphView.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
-import 'package:vector_math/vector_math_64.dart' show Vector3; 
-import '../../../core/theme/app_colors.dart'; // Asegúrate de importar tus colores
+import '../../../core/theme/app_colors.dart';
 import '../../../data/models/project_model.dart';
 import '../../../logic/project_provider.dart';
 
@@ -47,7 +46,7 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
       final fromNode = nodeMap[edgeModel.fromNodeId];
       final toNode = nodeMap[edgeModel.toNodeId];
       if (fromNode != null && toNode != null) {
-        graph.addEdge(fromNode, toNode, paint: Paint()..color = Colors.grey..strokeWidth = 2);
+        graph.addEdge(fromNode, toNode, paint: Paint()..color = AppColors.stoneGrey..strokeWidth = 2);
       }
     }
   }
@@ -55,24 +54,28 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.creamParchment, // Fondo temático
+      backgroundColor: AppColors.creamParchment,
       appBar: AppBar(
         title: const Text('Constelación de la Saga'),
-        // El botón de guardar se mantiene por seguridad, aunque guardamos en cada acción
         actions: [
           IconButton(icon: const Icon(Icons.save), onPressed: _saveMindMap, tooltip: "Forzar Guardado"),
         ],
       ),
       body: InteractiveViewer(
         transformationController: transformationController,
-        constrained: false, boundaryMargin: const EdgeInsets.all(1000),
-        minScale: 0.05, maxScale: 2.0,
+        constrained: false,
+        boundaryMargin: const EdgeInsets.all(1000),
+        minScale: 0.05,
+        maxScale: 2.0,
         child: GraphView(
           graph: graph,
           algorithm: BuchheimWalkerAlgorithm(_algorithmConfiguration, TreeEdgeRenderer(_algorithmConfiguration)),
           builder: (Node node) {
-            final project = context.read<ProjectProvider>().projects.firstWhere((p) => p.id == widget.projectId);
-            final nodeModel = project.mindMapNodes.firstWhere((m) => m.id == (node.key?.value as String), orElse: () => MindMapNodeModel(id: '', label: 'Error', dx: 0, dy: 0));
+            final project = context.watch<ProjectProvider>().projects.firstWhere((p) => p.id == widget.projectId);
+            final nodeModel = project.mindMapNodes.firstWhere(
+              (m) => m.id == (node.key?.value as String),
+              orElse: () => MindMapNodeModel(id: '', label: 'Error', dx: 0, dy: 0)
+            );
             return _buildNodeWidget(node, nodeModel);
           },
         ),
@@ -80,7 +83,7 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.brownLeather,
         foregroundColor: AppColors.goldAccent,
-        onPressed: _showAddNodeDialog, // ¡CAMBIO! Ahora abre un diálogo primero
+        onPressed: _showAddNodeDialog,
         child: const Icon(Icons.add),
       ),
     );
@@ -88,42 +91,51 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
   
   Widget _buildNodeWidget(Node node, MindMapNodeModel nodeModel) {
     final isSelected = _selectedNode == node;
+    const double maxNodeWidth = 150.0;
+    const double nodePadding = 12.0;
+
     return GestureDetector(
       onTap: () => _handleNodeTap(node),
-      onLongPress: () => _editNodeDialog(nodeModel), // Editar/Borrar al mantener pulsado
+      onLongPress: () => _editNodeDialog(nodeModel),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        constraints: const BoxConstraints(maxWidth: maxNodeWidth),
+        padding: const EdgeInsets.all(nodePadding),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.blue[100] : AppColors.goldAccent.withAlpha(200),
-          shape: BoxShape.circle,
+          borderRadius: BorderRadius.circular(8),
+          // --- LÍNEA MODIFICADA ---
+          color: isSelected ? Colors.blue[100] : AppColors.goldAccent, // Color dorado sólido
           border: Border.all(
-            color: isSelected ? Colors.blue : AppColors.brownLeather, 
+            color: isSelected ? Colors.blueAccent : AppColors.brownLeather, 
             width: isSelected ? 3 : 2
           ),
-          boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: const Offset(2, 2))],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.3), 
+              blurRadius: 5, 
+              offset: const Offset(2, 3)
+            )
+          ],
         ),
-        child: Center(
-          child: Text(
-            nodeModel.label, 
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+        child: Text(
+          nodeModel.label, 
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold, 
+            fontSize: 14,
+            color: AppColors.brownLeather,
           ),
         ),
       ),
     );
   }
 
+  // --- El resto del archivo permanece sin cambios ---
+
   void _handleNodeTap(Node node) {
     setState(() {
-      if (_selectedNode == node) {
-        _selectedNode = null;
-      } else {
-        _selectedNode = node;
-      }
+      _selectedNode = (_selectedNode == node) ? null : node;
     });
   }
-
-  // --- 1. AÑADIR NODO CON DIÁLOGO ---
   
   void _showAddNodeDialog() {
     final textController = TextEditingController();
@@ -165,16 +177,13 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
     final provider = context.read<ProjectProvider>();
     final project = provider.projects.firstWhere((p) => p.id == widget.projectId);
 
-    // CASO 1: Es el primer nodo (Raíz)
     if (project.mindMapNodes.isEmpty) {
       _createNodeInProvider(null, label);
       return;
     }
 
-    // CASO 2: Ya existen nodos. Necesitamos un padre.
     Node? parentNode = _selectedNode;
 
-    // Si no he seleccionado ninguno manualmente, busco el nodo raíz
     if (parentNode == null && project.mindMapNodes.isNotEmpty) {
       final rootId = project.mindMapNodes.first.id;
       try {
@@ -201,22 +210,18 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
     final updatedNodes = List<MindMapNodeModel>.from(project.mindMapNodes)..add(newNodeModel);
     final updatedEdges = List<MindMapEdgeModel>.from(project.mindMapEdges);
     
+    final newNode = Node.Id(newNodeId);
+    graph.addNode(newNode);
+
     if (parentNode != null) {
       final parentId = parentNode.key!.value as String;
       updatedEdges.add(MindMapEdgeModel(fromNodeId: parentId, toNodeId: newNodeId));
-      
-      final newNode = Node.Id(newNodeId);
-      graph.addNode(newNode);
-      graph.addEdge(parentNode, newNode, paint: Paint()..color = Colors.grey..strokeWidth = 2);
-    } else {
-      graph.addNode(Node.Id(newNodeId));
+      graph.addEdge(parentNode, newNode, paint: Paint()..color = AppColors.stoneGrey..strokeWidth = 2);
     }
 
     provider.updateMindMap(widget.projectId, nodes: updatedNodes, edges: updatedEdges);
     setState(() {});
   }
-
-  // --- 2. EDITAR Y 3. BORRAR NODO ---
 
   void _editNodeDialog(MindMapNodeModel nodeToEdit) {
     final textController = TextEditingController(text: nodeToEdit.label);
@@ -228,10 +233,10 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
         title: const Text("Editar Estrella", style: TextStyle(color: AppColors.brownLeather)),
         content: TextField(
           controller: textController, 
-          autofocus: true
+          autofocus: true,
+          decoration: const InputDecoration(labelText: "Nuevo nombre"),
         ),
         actions: [
-          // BOTÓN DE BORRAR
           TextButton.icon(
             icon: const Icon(Icons.delete, color: Colors.red),
             label: const Text("Eliminar", style: TextStyle(color: Colors.red)),
@@ -240,17 +245,20 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
               _deleteNode(nodeToEdit.id);
             },
           ),
-          // ESPACIADOR
-          const SizedBox(width: 20),
-          // BOTÓN DE GUARDAR
+          const Spacer(),
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancelar")),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.brownLeather, foregroundColor: AppColors.goldAccent),
             onPressed: () {
               if (textController.text.isNotEmpty) {
-                setState(() => nodeToEdit.label = textController.text);
+                final provider = context.read<ProjectProvider>();
+                final project = provider.projects.firstWhere((p) => p.id == widget.projectId);
+                final nodeModelInProvider = project.mindMapNodes.firstWhere((n) => n.id == nodeToEdit.id);
+                nodeModelInProvider.label = textController.text;
+
                 Navigator.pop(ctx);
                 _saveMindMap();
+                setState(() {});
               }
             },
             child: const Text("GUARDAR"),
@@ -264,20 +272,18 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
     final provider = context.read<ProjectProvider>();
     final project = provider.projects.firstWhere((p) => p.id == widget.projectId);
 
-    // 1. Filtrar nodos: quitar el que coincida con nodeId
     final updatedNodes = project.mindMapNodes.where((n) => n.id != nodeId).toList();
-
-    // 2. Filtrar aristas: quitar cualquiera que conecte CON o DESDE el nodo eliminado
     final updatedEdges = project.mindMapEdges.where((e) => e.fromNodeId != nodeId && e.toNodeId != nodeId).toList();
 
-    // 3. Actualizar el grafo visual
-    graph.removeNode(graph.getNodeUsingId(nodeId));
-
-    // 4. Guardar cambios
+    final nodeToRemove = graph.getNodeUsingId(nodeId);
+    if (nodeToRemove != null) {
+      graph.removeNode(nodeToRemove);
+    }
+    
     provider.updateMindMap(widget.projectId, nodes: updatedNodes, edges: updatedEdges);
     
     setState(() {
-      _selectedNode = null; // Limpiar selección por si acaso
+      _selectedNode = null;
     });
     
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Estrella eliminada.')));
@@ -296,12 +302,7 @@ class _ConstellationScreenState extends State<ConstellationScreen> {
       return nodeModel;
     }).toList();
     
-    final updatedEdges = graph.edges.map((edge) => MindMapEdgeModel(
-      fromNodeId: edge.source.key!.value as String,
-      toNodeId: edge.destination.key!.value as String,
-    )).toList();
-
-    provider.updateMindMap(widget.projectId, nodes: updatedNodes, edges: updatedEdges);
+    provider.updateMindMap(widget.projectId, nodes: updatedNodes, edges: project.mindMapEdges);
     
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Constelación guardada.')));

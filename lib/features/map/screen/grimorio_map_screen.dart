@@ -121,10 +121,8 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
             child: RetroDpad(
               onDirectionChanged: _onDpadMove,
               onReleased: _onDpadRelease,
-              // CORRECCIÓN 1: Se añade el parámetro requerido
               onActionBPressed: () {
                 debugPrint("Acción B presionada");
-                // Aquí puedes llamar a una acción de ataque si lo deseas
               },
             ),
           ),
@@ -188,7 +186,6 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
         final type = _matrix[y][x];
         final pos = Vector2(x * 32.0, y * 32.0);
 
-        // CORRECCIÓN: String interpolation arreglada para la niebla
         if (!_unlockedTiles.contains('$x,$y') &&
             type != MapRepository.tHeroStart) {
           components.add(DenseFogTile(
@@ -239,7 +236,6 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
   void _handleUnlockFog(int x, int y) {
     _mapRepository.unlockTile(x, y);
 
-    // CORRECCIÓN: Strings arreglados para usar variables x e y correctamente
     setState(() {
       _unlockedTiles.add('$x,$y');
       _unlockedTiles.add('${x + 1},$y');
@@ -249,12 +245,14 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
     });
   }
 
-  void _regenerateMap() {
+  // MODIFICADO: Ahora es asíncrono y resetea la niebla
+  void _regenerateMap() async {
+    setState(() => _isLoading = true);
+    await _mapRepository.resetMapFog();
     setState(() => _gameKey = UniqueKey());
     _loadData();
   }
 
-  // CORRECCIÓN 2: Uso de llaves {} en los if
   String _mapClassNameToFolder(String? uiName) {
     if (uiName == null) return 'wolf';
     String clean = uiName.toLowerCase().trim();

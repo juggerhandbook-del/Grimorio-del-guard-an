@@ -1,31 +1,93 @@
 import 'dart:async';
+import 'settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../logic/game_provider.dart';
 import '../widgets/magic_timer_ring.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
+import 'package:timezone/data/latest.dart' as tzdata;
 
 class PomodoroScreen extends StatefulWidget {
-  const PomodoroScreen({super.key});
+  const PomodoroScreen({Key? key}) : super(key: key);
 
   @override
   State<PomodoroScreen> createState() => _PomodoroScreenState();
 }
 
-// Usamos AutomaticKeepAliveClientMixin para que el timer no muera al cambiar de tab
 class _PomodoroScreenState extends State<PomodoroScreen> with AutomaticKeepAliveClientMixin {
-  
-  // Configuración de Tiempos (en segundos)
-  static const int focusTime = 25 * 60; // 25 Minutos
-  static const int breakTime = 5 * 60;  // 5 Minutos
+  // Configuración de Tiempos (en segundos) - Ahora personalizables
+  int _focusTime = 25 * 60;
+  int _shortBreakTime = 5 * 60;
+  int _longBreakTime = 15 * 60;
+
+  //Ciclos
+  int _cyclesCompleted = 0;
+  int _focusSessionsBeforeLongBreak = 4;
+  int _currentFocusSession = 0;
 
   Timer? _timer;
-  int _remainingSeconds = focusTime;
+  int _remainingSeconds = 25 * 60; // comienza con el tiempo de enfoque
   bool _isFocusMode = true; // true = Trabajando, false = Descansando
   bool _isRunning = false;
 
+  //Notifications Plugin
+  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+
   @override
   bool get wantKeepAlive => true; // Mantiene el estado vivo
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+    _configureLocalNotifications();
+  }
+
+  Future<void> _configureLocalNotifications() async {
+    tzdata.initializeTimeZones();
+    const AndroidInitializationSettings initializationSettingsAndroid =
+    AndroidInitializationSettings('app_icon');
+    final InitializationSettings initializationSettings = InitializationSettings(
+        android: initializationSettingsAndroid,
+    );
+    await flutterLocalNotificationsPlugin.initialize(initializationSettings);
+  }
+
+  Future<void> _showNotification(String title, String body) async {
+    const AndroidNotificationDetails androidPlatformChannelSpecifics =
+    AndroidNotificationDetails(
+        'pomodoro_channel', 'Pomodoro Notifications',
+        channelDescription: 'Notifications for Pomodoro Timer',
+        importance: Importance.max,
+        priority: Priority.high,
+        ticker: 'ticker');
+    const NotificationDetails platformChannelSpecifics =
+    NotificationDetails(android: androidPlatformChannelSpecifics);
+    await flutterLocalNotificationsPlugin.show(
+        0, title, body, platformChannelSpecifics,
+        payload: 'notification_payload');
+  }
+
+  // --- Persistencia ---
+  Future<void> _loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _focusTime = (prefs.getInt('focusTime') ?? 25 * 60);
+      _shortBreakTime = (prefs.getInt('shortBreakTime') ?? 5 * 60);
+      _longBreakTime = (prefs.getInt('longBreakTime') ?? 15 * 60);
+      _remainingSeconds = _focusTime; // Asegura que el tiempo restante se actualice
+    });
+  }
+
+  Future<void> _saveSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('focusTime', _focusTime);
+    await prefs.setInt('shortBreakTime', _shortBreakTime);
+    await prefs.setInt('longBreakTime', _longBreakTime);
+  }
 
   // --- LÓGICA DEL TIMER ---
   void _toggleTimer() {
@@ -56,30 +118,46 @@ class _PomodoroScreenState extends State<PomodoroScreen> with AutomaticKeepAlive
     _pauseTimer();
     setState(() {
       _isFocusMode = true;
-      _remainingSeconds = focusTime;
+      _remainingSeconds = _focusTime;
+      _currentFocusSession = 0; // Reinicia la sesión de enfoque actual
     });
   }
 
   void _onTimerFinished() {
     _pauseTimer();
-    
+
     // RECOMPENSA SI ERA MODO FOCO
     if (_isFocusMode) {
       // Ganar XP
       context.read<GameProvider>().gainXp(20.0); // 20 XP por un Pomodoro
       _showCompletionDialog("¡Concentración completada!", "Has ganado +20 XP");
-      
+
+      _showNotification("¡Concentración completada!", "Has ganado +20 XP");
+
       // Cambiar a modo descanso
       setState(() {
-        _isFocusMode = false;
-        _remainingSeconds = breakTime;
+        _currentFocusSession++;
+        if (_currentFocusSession >= _focusSessionsBeforeLongBreak) {
+          _isFocusMode = false;
+          _remainingSeconds = _longBreakTime;
+          _currentFocusSession = 0;
+          _cyclesCompleted++;
+          _showNotification("¡Descanso Largo!", "Es hora de un descanso largo.");
+          _showCompletionDialog("¡Descanso Largo!", "Es hora de un descanso largo.");
+        } else {
+          _isFocusMode = false;
+          _remainingSeconds = _shortBreakTime;
+          _showNotification("¡Descanso!", "Es hora de un breve descanso.");
+          _showCompletionDialog("¡Descanso!", "Es hora de un breve descanso.");
+        }
       });
     } else {
       // Fin del descanso
       _showCompletionDialog("Descanso finalizado", "Es hora de volver a la batalla.");
+      _showNotification("Descanso finalizado", "Es hora de volver a la batalla.");
       setState(() {
         _isFocusMode = true;
-        _remainingSeconds = focusTime;
+        _remainingSeconds = _focusTime;
       });
     }
   }
@@ -92,7 +170,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> with AutomaticKeepAlive
   }
 
   double _calculateProgress() {
-    final total = _isFocusMode ? focusTime : breakTime;
+    final total = _isFocusMode ? (_currentFocusSession >= _focusSessionsBeforeLongBreak ? _longBreakTime :_focusTime) : _shortBreakTime;
     return 1.0 - (_remainingSeconds / total);
   }
 
@@ -125,6 +203,34 @@ class _PomodoroScreenState extends State<PomodoroScreen> with AutomaticKeepAlive
 
     return Scaffold(
       backgroundColor: AppColors.creamParchment,
+      appBar: AppBar(
+        backgroundColor: AppColors.brownLeather,
+        title: const Text('Ritual de Pomodoro', style: TextStyle(color: AppColors.goldAccent)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings, color: AppColors.goldAccent),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => SettingsScreen(
+                  onSettingsChanged: (focusTime, shortBreakTime, longBreakTime) {
+                    setState(() {
+                      _focusTime = focusTime;
+                      _shortBreakTime = shortBreakTime;
+                      _longBreakTime = longBreakTime;
+                      _remainingSeconds = _isFocusMode ? focusTime : shortBreakTime; // o longBreakTime si es el caso
+                    });
+                    _saveSettings();
+                  },
+                  focusTime: _focusTime,
+                  shortBreakTime: _shortBreakTime,
+                  longBreakTime: _longBreakTime,
+                )),
+              );
+            },
+          ),
+        ],
+      ),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -163,7 +269,7 @@ class _PomodoroScreenState extends State<PomodoroScreen> with AutomaticKeepAlive
                   child: Icon(_isRunning ? Icons.pause : Icons.play_arrow),
                 ),
                 const SizedBox(width: 20),
-                
+
                 // Botón Reset
                 FloatingActionButton(
                   heroTag: "btn_pomodoro_reset",
@@ -174,10 +280,10 @@ class _PomodoroScreenState extends State<PomodoroScreen> with AutomaticKeepAlive
                 ),
               ],
             ),
-            
+
             const SizedBox(height: 20),
             if (_isFocusMode)
-              const Text(
+              Text(
                 "Recompensa: +20 XP al completar",
                 style: TextStyle(color: AppColors.goldAccent, fontWeight: FontWeight.bold),
               ),
