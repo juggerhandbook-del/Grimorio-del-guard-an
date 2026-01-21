@@ -1,6 +1,12 @@
+import 'dart:async';
 import 'package:bonfire/bonfire.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+// --- IMPORTS DEL PROYECTO ---
+import '../../../data/services/map_event_service.dart';
+import '../../combat/combat_overlay.dart';
+import '../components/enemy_npc.dart'; // Asegúrate de que este archivo acepte spritePath
 import '../../../data/repositories/map_repository.dart';
 import '../../../logic/game_provider.dart';
 import '../components/game_components.dart';
@@ -25,12 +31,15 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
   final MapRepository _mapRepository = MapRepository();
   BonfireGameInterface? _gameController;
   Key _gameKey = UniqueKey();
+  StreamSubscription? _mapEventSubscription;
 
   bool _isLoading = true;
   List<List<String>> _matrix = [];
   Set<String> _unlockedTiles = {};
   late Vector2 _heroSpawn;
   String _playerClass = 'wolf';
+  
+  // Ruta base según tu estructura de carpetas
   final String _biomePath = 'maps/biome_forest';
 
   // Estado del Toggle de Exploración
@@ -40,39 +49,79 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
   void initState() {
     super.initState();
     _loadData();
+    _initMapEventListener();
   }
 
+  @override
+  void dispose() {
+    _mapEventSubscription?.cancel();
+    super.dispose();
+  }
+
+  // --- ESCUCHA DE EVENTOS (COMBATE) ---
+  void _initMapEventListener() {
+    _mapEventSubscription = MapEventService.instance.eventStream.listen((event) {
+      if (event is StartCombatEvent) {
+        _handleCombatStart(event);
+      }
+    });
+  }
+
+  void _handleCombatStart(StartCombatEvent event) {
+    _gameController?.pauseEngine();
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => CombatOverlay(enemy: event.enemy),
+    ).then((victory) {
+      if (!mounted) return;
+      
+      _gameController?.resumeEngine();
+
+      if (victory == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("¡Victoria! Has ganado experiencia."),
+            backgroundColor: Color(0xFF2E7D32),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Has huido..."),
+            backgroundColor: Color(0xFF5D4037),
+          ),
+        );
+      }
+    });
+  }
+
+  // --- CARGA DE DATOS ---
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
-
-    if (mounted) {
-      try {
+    try {
+      if (mounted) {
         final provider = context.read<GameProvider>();
-        String rawName = 'Lobo';
-        if (provider.character != null) {
-          rawName = provider.character!.totemClass;
-        }
+        String rawName = provider.character?.totemClass ?? 'Lobo';
         _playerClass = _mapClassNameToFolder(rawName);
-      } catch (e) {
-        debugPrint("Error loading provider character: $e");
       }
+      
+      _matrix = await _mapRepository.generateMapMatrix();
+      _unlockedTiles = await _mapRepository.loadUnlockedTiles();
+      _findHeroSpawn();
+      
+    } catch (e) {
+      debugPrint("ERROR CARGANDO DATOS DEL MAPA: $e");
     }
-
-    _matrix = await _mapRepository.generateMapMatrix();
-    _unlockedTiles = await _mapRepository.loadUnlockedTiles();
-    _findHeroSpawn();
 
     if (mounted) setState(() => _isLoading = false);
   }
 
-  // --- LÓGICA DE REGENERACIÓN ---
   Future<void> _regenerateMap() async {
     setState(() => _isLoading = true);
-    // 1. Borramos la semilla y la niebla guardada
     await _mapRepository.resetMapData(); 
-    // 2. Forzamos un rebuild del BonfireWidget
     setState(() => _gameKey = UniqueKey());
-    // 3. Cargamos datos nuevos (generará nueva semilla)
     await _loadData();
   }
 
@@ -88,7 +137,19 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
       }
       if (foundSpawn) break;
     }
-    if (!foundSpawn) _heroSpawn = Vector2(160, 160);
+    if (!foundSpawn) _heroSpawn = Vector2(10 * 32.0, 10 * 32.0);
+  }
+
+  // --- TRUCO: AÑADIR ORBES ---
+  void _cheatAddOrbs() {
+    final provider = context.read<GameProvider>();
+    if (provider.character != null) {
+      provider.character!.orbs += 200;
+      provider.notifyListeners(); 
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("🧪 TRUCO: +200 Orbes añadidos"), backgroundColor: Colors.purple),
+      );
+    }
   }
 
   @override
@@ -101,11 +162,17 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
 
     final orbs = context.select<GameProvider, int>((p) => p.character?.orbs ?? 0);
 
-    List<GameComponent> allComponents = [
-      ..._buildFloor(),
-      ..._buildObjectsAndEnemies(),
-      ..._buildMapBorders()
-    ];
+    // Construcción segura de componentes
+    List<GameComponent> allComponents = [];
+    try {
+      allComponents = [
+        ..._buildFloor(),
+        ..._buildObjectsAndEnemies(),
+        ..._buildMapBorders()
+      ];
+    } catch (e) {
+      debugPrint("ERROR CONSTRUYENDO COMPONENTES: $e");
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFF5D4037),
@@ -120,15 +187,14 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
               characterClass: _playerClass,
               onTryUnlockFog: _tryUnlockFog,
             ),
-            cameraConfig: CameraConfig(zoom: 1.4, moveOnlyMapArea: true, speed: 2.0),
+            cameraConfig: CameraConfig(zoom: 1.0, moveOnlyMapArea: false, speed: 2.0),
             backgroundColor: const Color(0xFF5D4037),
             onReady: (game) => _gameController = game,
           ),
           
-          // --- UI SUPERIOR IZQUIERDA (ORBES) ---
+          // UI: ORBES
           Positioned(
-            top: 40,
-            left: 20,
+            top: 40, left: 20,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
@@ -146,23 +212,35 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
             ),
           ),
 
-          // --- UI SUPERIOR DERECHA (REGENERAR MAPA) ---
+          // UI: REGENERAR
           Positioned(
-            top: 40,
-            right: 20,
-            child: _buildCircleBtn(
-              Icons.refresh, // Icono de recargar
-              Colors.yellow, 
-              _regenerateMap // Llama a la función de regenerar
+            top: 40, right: 20,
+            child: _buildCircleBtn(Icons.refresh, Colors.yellow, _regenerateMap),
+          ),
+
+          // UI: BOTÓN DE TRUCOS
+          Positioned(
+            top: 40, 
+            left: 0, 
+            right: 0, 
+            child: Center(
+              child: ElevatedButton.icon(
+                onPressed: _cheatAddOrbs,
+                icon: const Icon(Icons.science, size: 16),
+                label: const Text("+200 ORBES"),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.purple,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+                ),
+              ),
             ),
           ),
 
-          // --- INDICADOR VISUAL DE MODO EXPLORACIÓN ---
+          // UI: MODO EXPLORACIÓN
           if (_isExplorationMode)
             Positioned(
-              top: 100,
-              left: 0,
-              right: 0,
+              top: 100, left: 0, right: 0,
               child: Center(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -171,35 +249,21 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.blueAccent.withOpacity(0.5))
                   ),
-                  child: const Text(
-                    "MODO EXPLORACIÓN ACTIVO",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
+                  child: const Text("MODO EXPLORACIÓN ACTIVO", style: TextStyle(color: Colors.white, fontSize: 14)),
                 ),
               ),
             ),
 
-          // --- CONTROLES ---
+          // UI: CONTROLES
           Positioned(
-            bottom: 40,
-            left: 20,
+            bottom: 40, left: 20,
             child: RetroDpad(
               onDirectionChanged: _onDpadMove,
               onReleased: _onDpadRelease,
-              // Pasamos el estado y el callback del Toggle
               isExplorationActive: _isExplorationMode,
-              onExplorationToggle: () {
-                setState(() {
-                  _isExplorationMode = !_isExplorationMode;
-                });
-              },
-              // Botones A y B libres para el futuro
-              onActionAPressed: () => debugPrint("Botón A presionado (Libre)"),
-              onActionBPressed: () => debugPrint("Botón B presionado (Libre)"),
+              onExplorationToggle: () => setState(() => _isExplorationMode = !_isExplorationMode),
+              onActionAPressed: () => debugPrint("A"),
+              onActionBPressed: () => debugPrint("B"),
             ),
           ),
         ],
@@ -208,29 +272,21 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
   }
 
   bool _tryUnlockFog(int x, int y) {
-    // Solo desbloquea si el modo Toggle está activo
     if (!_isExplorationMode) return false; 
-
     final provider = context.read<GameProvider>();
-    const int cost = 1; 
-
-    if (provider.spendOrbs(cost)) {
+    if (provider.spendOrbs(1)) {
       _mapRepository.unlockTile(x, y); 
       _unlockedTiles.add('$x,$y'); 
       return true; 
     } else {
-      // Feedback opcional: Sin orbes
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("¡Necesitas más Orbes para disipar la niebla!"),
-          duration: Duration(milliseconds: 500),
-          backgroundColor: Colors.red,
-        )
+        const SnackBar(content: Text("¡Necesitas más Orbes!"), backgroundColor: Colors.red)
       );
       return false; 
     }
   }
 
+  // --- CONSTRUCCIÓN DEL MAPA ---
   List<GameComponent> _buildFloor() {
     List<GameComponent> floors = [];
     for (int y = 0; y < _matrix.length; y++) {
@@ -259,6 +315,7 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
         final type = _matrix[y][x];
         final pos = Vector2(x * 32.0, y * 32.0);
 
+        // 1. NIEBLA
         if (!_unlockedTiles.contains('$x,$y') && type != MapRepository.tHeroStart) {
           components.add(DenseFogTile(
               position: pos,
@@ -267,17 +324,35 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
               spritePath: '$_biomePath/fog_dense.png'));
         }
 
+        // 2. DECORACIÓN
         if (type == MapRepository.tDecoration) {
           String decoImg = (x % 2 == 0) ? 'deco_tree.png' : 'deco_rock.png';
-          components.add(ObstacleDecoration(position: pos, spritePath: '$_biomePath/$decoImg'));
-        } else if (type == MapRepository.tEnemyStart) {
+          components.add(ObstacleDecoration(
+            position: pos, 
+            spritePath: '$_biomePath/$decoImg'
+          ));
+        } 
+        
+        // 3. ENEMIGOS (Rutas corregidas según tu carpeta assets/images/maps/biome_forest/enemies/)
+        else if (type == MapRepository.tEnemyStart) {
           String enemyFile = 'ink_slime.png';
-          if (enemyCounter >= 2 && enemyCounter < 4) enemyFile = 'time_imp.png';
-          if (enemyCounter >= 4) enemyFile = 'living_fog_idle.png';
-          components.add(GrimorioEnemy(position: pos, spritePath: '$_biomePath/enemies/$enemyFile'));
+          // Variación simple de enemigos
+          if (enemyCounter % 3 == 1) enemyFile = 'time_imp.png';
+          if (enemyCounter % 3 == 2) enemyFile = 'living_fog_idle.png';
+          
+          components.add(EnemyNpc(
+            pos, 
+            spritePath: '$_biomePath/enemies/$enemyFile'
+          ));
           enemyCounter++;
-        } else if (type == MapRepository.tBossStart) {
-          components.add(GrimorioEnemy(position: pos, spritePath: '$_biomePath/enemies/boss_idle.png', isBoss: true));
+        } 
+        
+        // 4. BOSS
+        else if (type == MapRepository.tBossStart) {
+           components.add(EnemyNpc(
+             pos,
+             spritePath: '$_biomePath/enemies/boss_idle.png'
+           ));
         }
       }
     }
