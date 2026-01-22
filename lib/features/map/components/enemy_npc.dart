@@ -5,13 +5,10 @@ import '../../../data/models/combat_models.dart';
 
 class EnemyNpc extends GameDecoration with Sensor {
   bool _hasTriggered = false;
-  final String spritePath; // Guardamos la ruta por si la necesitamos
+  final String spritePath; 
 
-  // Constructor que acepta la ruta de la imagen
   EnemyNpc(Vector2 position, {required this.spritePath})
       : super.withSprite(
-          // IMPORTANTE: Sprite.load busca dentro de assets/images/
-          // Así que pasaremos 'maps/biome_forest/enemies/nombre.png'
           sprite: Sprite.load(spritePath),
           position: position,
           size: Vector2.all(32),
@@ -19,10 +16,9 @@ class EnemyNpc extends GameDecoration with Sensor {
 
   @override
   Future<void> onLoad() {
-    // Hitbox para detectar colisión
     add(RectangleHitbox(
       size: Vector2(24, 24),
-      position: Vector2(4, 4), // Un poco centrado
+      position: Vector2(4, 4), 
     ));
     return super.onLoad();
   }
@@ -34,18 +30,27 @@ class EnemyNpc extends GameDecoration with Sensor {
     if (component is Player) {
       _hasTriggered = true;
       
-      // Configuramos el enemigo según la imagen (básico)
+      // --- LÓGICA DE DETECCIÓN DE JEFE ---
       String name = "Sombra";
-      if (spritePath.contains('boss')) name = "Jefe Guardián";
+      bool isBoss = false; // Bandera local
+
+      if (spritePath.contains('boss')) {
+        name = "Jefe Guardián";
+        isBoss = true; // ¡Es un jefe!
+      }
       if (spritePath.contains('slime')) name = "Babba de Tinta";
       if (spritePath.contains('imp')) name = "Diablillo Temporal";
+      if (spritePath.contains('living_fog')) name = "Niebla Viviente";
 
       final enemy = EnemyEntity(
         name: name,
         assetPath: spritePath,
-        hp: name.contains("Jefe") ? 100 : 30, // El boss tiene más vida
+        // Si es Boss tiene más vida (100), si no, normal (30)
+        hp: isBoss ? 100 : 30, 
         attackPower: 5,
-        xpReward: 50
+        // Recompensa mayor para el Boss
+        xpReward: isBoss ? 500 : 50,
+        isBoss: isBoss, // <--- Pasamos la bandera al sistema de combate
       );
 
       MapEventService.instance.emit(StartCombatEvent(enemy));

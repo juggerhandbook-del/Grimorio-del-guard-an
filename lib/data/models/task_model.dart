@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-// Enums (sin cambios)
+// Enums
 enum TaskType { single, recurring, habit }
 enum TaskDifficulty { easy, medium, hard }
 
@@ -21,9 +21,12 @@ class TaskModel {
   int habitCurrentCount;
 
   bool isCompleted;
-  final DateTime? completedAt; // <--- CAMPO AÑADIDO: Almacena cuándo se completó la tarea.
+  final DateTime? completedAt;
   
   String? associatedStat;
+  
+  // Flag para saber si la hora es relevante
+  bool hasSpecificTime; 
 
   TaskModel({
     required this.id,
@@ -38,8 +41,9 @@ class TaskModel {
     this.habitTargetCount = 1,
     this.habitCurrentCount = 0,
     this.isCompleted = false,
-    this.completedAt, // <--- CAMPO AÑADIDO al constructor.
+    this.completedAt,
     this.associatedStat,
+    this.hasSpecificTime = false, 
   });
 
   TaskModel copyWith({
@@ -55,8 +59,9 @@ class TaskModel {
     int? habitTargetCount,
     int? habitCurrentCount,
     bool? isCompleted,
-    DateTime? completedAt, // <--- CAMPO AÑADIDO a copyWith.
+    DateTime? completedAt,
     String? associatedStat,
+    bool? hasSpecificTime,
   }) {
     return TaskModel(
       id: id ?? this.id,
@@ -71,12 +76,12 @@ class TaskModel {
       habitTargetCount: habitTargetCount ?? this.habitTargetCount,
       habitCurrentCount: habitCurrentCount ?? this.habitCurrentCount,
       isCompleted: isCompleted ?? this.isCompleted,
-      completedAt: completedAt ?? this.completedAt, // <--- CAMPO AÑADIDO a copyWith.
+      completedAt: completedAt ?? this.completedAt,
       associatedStat: associatedStat ?? this.associatedStat,
+      hasSpecificTime: hasSpecificTime ?? this.hasSpecificTime,
     );
   }
 
-  // --- SERIALIZACIÓN ---
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -91,9 +96,9 @@ class TaskModel {
       'habitTargetCount': habitTargetCount,
       'habitCurrentCount': habitCurrentCount,
       'isCompleted': isCompleted,
-      // <--- CAMPO AÑADIDO a la serialización. El `?.` evita errores si es nulo.
       'completedAt': completedAt?.toIso8601String(), 
       'associatedStat': associatedStat,
+      'hasSpecificTime': hasSpecificTime,
     };
   }
 
@@ -111,9 +116,9 @@ class TaskModel {
       habitTargetCount: map['habitTargetCount'] ?? 1,
       habitCurrentCount: map['habitCurrentCount'] ?? 0,
       isCompleted: map['isCompleted'] ?? false,
-      // <--- CAMPO AÑADIDO a la deserialización. Comprueba si existe antes de intentar parsearlo.
       completedAt: map['completedAt'] != null ? DateTime.parse(map['completedAt']) : null,
-      associatedStat: map['associatedStat'], 
+      associatedStat: map['associatedStat'],
+      hasSpecificTime: map['hasSpecificTime'] ?? false, 
     );
   }
 
@@ -121,7 +126,7 @@ class TaskModel {
   factory TaskModel.fromJson(String source) => TaskModel.fromMap(json.decode(source));
 }
 
-// CategoryModel (sin cambios)
+// --- CLASE CATEGORYMODEL (CRUCIAL PARA EL ERROR DEL PROVIDER) ---
 class CategoryModel {
   final String id;
   final String name;

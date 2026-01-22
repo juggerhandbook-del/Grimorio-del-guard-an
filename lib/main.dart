@@ -3,11 +3,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:home_widget/home_widget.dart'; // <--- IMPORTANTE
 
 import 'core/theme/app_theme.dart';
 import 'data/services/local_storage_service.dart';
-// IMPORTAMOS EL NUEVO SERVICIO
 import 'data/services/notification_service.dart';
+// Asegúrate de que este archivo existe con la lógica que te di antes:
+import 'data/services/widget_service.dart'; 
 
 import 'logic/game_provider.dart';
 import 'logic/task_provider.dart';
@@ -19,12 +21,20 @@ import 'features/pantalla_carga/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // 1. Inicializar Almacenamiento
   await LocalStorageService().init();
   
-  // INICIALIZAMOS EL SERVICIO DE NOTIFICACIONES
+  // 2. Inicializar Notificaciones
   await NotificationService().init();
   
+  // 3. Inicializar Listener del Widget (Para clicks en segundo plano)
+  // Esto permite marcar tareas desde el home sin abrir la app
+  HomeWidget.registerInteractivityCallback(WidgetService.backgroundCallback);
+  
+  // 4. Configurar idioma fechas
   await initializeDateFormatting('es_ES', null);
+  
   runApp(const GrimorioApp());
 }
 

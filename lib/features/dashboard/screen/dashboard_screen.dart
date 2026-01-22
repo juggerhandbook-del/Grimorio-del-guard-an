@@ -1,14 +1,21 @@
+// lib/features/dashboard/screen/dashboard_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:home_widget/home_widget.dart'; 
+
 import '../../../core/theme/app_colors.dart';
 import '../../../logic/game_provider.dart';
 import '../widgets/guardian_nav_bar.dart';
 
-// 1. IMPORTAMOS TODAS LAS PANTALLAS QUE USAREMOS
-import 'home_screen.dart'; // La nueva pantalla de Inicio
+// PANTALLAS DEL DASHBOARD
+import 'home_screen.dart';
 import '../../grimorio/screen/grimorio_screen.dart';
 import '../../map/screen/grimorio_map_screen.dart';
 import '../../character/screen/character_profile_screen.dart';
+
+// PANTALLA DE AÑADIR MISIÓN (Asegúrate de que este import es correcto)
+import '../../grimorio/screen/add_mission_screen.dart'; 
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -18,17 +25,43 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  // El índice inicial es 0, que corresponde a HomeScreen
   int _selectedIndex = 0;
 
-  // 2. CORRECCIÓN CLAVE: LA LISTA DE PANTALLAS DEBE TENER 4 ELEMENTOS,
-  // EN EL MISMO ORDEN QUE LOS ICONOS DE LA BARRA DE NAVEGACIÓN.
   final List<Widget> _pages = [
-    const HomeScreen(),             // Índice 0: Inicio
-    const GrimorioScreen(),         // Índice 1: Grimorio
-    const GrimorioMapScreen(),         // Índice 2: Mundo
-    const CharacterProfileScreen(), // Índice 3: Guardián
+    const HomeScreen(),             // Índice 0
+    const GrimorioScreen(),         // Índice 1
+    const GrimorioMapScreen(),      // Índice 2
+    const CharacterProfileScreen(), // Índice 3
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    
+    // Configurar escucha del Widget
+    HomeWidget.initiallyLaunchedFromHomeWidget().then(_navegarDesdeWidget);
+    HomeWidget.widgetClicked.listen(_navegarDesdeWidget);
+  }
+
+  // FUNCIÓN DE NAVEGACIÓN ROBUSTA
+  void _navegarDesdeWidget(Uri? uri) {
+    print("🔮 WIDGET EVENTO: $uri"); // Esto saldrá en la consola si funciona
+    
+    if (uri?.toString().contains('add_task') == true) {
+      print("🚀 Preparando salto a Añadir Misión...");
+      
+      // Esperamos 500ms para asegurar que la app ha cargado y el contexto es estable
+      Future.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => const AddMissionScreen(),
+            ),
+          );
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,9 +87,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.3),
+              color: Colors.black.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.goldAccent.withOpacity(0.5)),
+              border: Border.all(color: AppColors.goldAccent.withValues(alpha: 0.5)),
             ),
             child: Row(
               children: [
@@ -77,7 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       body: IndexedStack(
         index: _selectedIndex,
-        children: _pages, // Ahora esta lista tiene 4 elementos
+        children: _pages,
       ),
 
       bottomNavigationBar: GuardianNavBar(
@@ -91,5 +124,3 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
-
-// Ya no necesitas el _PlaceholderScreen, puedes borrarlo.

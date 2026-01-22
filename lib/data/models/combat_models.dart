@@ -1,3 +1,5 @@
+// lib/data/models/combat_models.dart
+
 enum SlotType { attack, defense, heal }
 
 class CombatDie {
@@ -26,6 +28,7 @@ class EnemyEntity {
   final int maxHp;
   final int attackPower;
   final int xpReward;
+  final bool isBoss; // <--- NUEVO CAMPO: Identifica si es Jefe
 
   EnemyEntity({
     required this.name,
@@ -33,5 +36,6 @@ class EnemyEntity {
     required this.hp,
     required this.attackPower,
     required this.xpReward,
+    this.isBoss = false, // <--- Por defecto es falso
   }) : maxHp = hp;
 }

@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 // --- IMPORTS DEL PROYECTO ---
 import '../../../data/services/map_event_service.dart';
 import '../../combat/combat_overlay.dart';
-import '../components/enemy_npc.dart'; // Asegúrate de que este archivo acepte spritePath
+import '../components/enemy_npc.dart'; 
 import '../../../data/repositories/map_repository.dart';
 import '../../../logic/game_provider.dart';
 import '../components/game_components.dart';
@@ -39,10 +39,7 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
   late Vector2 _heroSpawn;
   String _playerClass = 'wolf';
   
-  // Ruta base según tu estructura de carpetas
   final String _biomePath = 'maps/biome_forest';
-
-  // Estado del Toggle de Exploración
   bool _isExplorationMode = false; 
 
   @override
@@ -67,6 +64,7 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
     });
   }
 
+  // --- LÓGICA DE FIN DE COMBATE Y RESET DEL BOSS ---
   void _handleCombatStart(StartCombatEvent event) {
     _gameController?.pauseEngine();
 
@@ -74,19 +72,43 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => CombatOverlay(enemy: event.enemy),
-    ).then((victory) {
+    ).then((victory) async { // Hacemos el callback async para usar await
       if (!mounted) return;
       
       _gameController?.resumeEngine();
 
       if (victory == true) {
+        // 1. Mensaje de Victoria General
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("¡Victoria! Has ganado experiencia."),
-            backgroundColor: Color(0xFF2E7D32),
+          SnackBar(
+            content: Text("¡Victoria! Has ganado ${event.enemy.xpReward} XP."),
+            backgroundColor: const Color(0xFF2E7D32),
           ),
         );
+
+        // 2. Lógica ESPECÍFICA DEL BOSS
+        if (event.enemy.isBoss) {
+          // Pausa dramática
+          await Future.delayed(const Duration(seconds: 2));
+          
+          if (!mounted) return;
+          
+          // Feedback visual antes del reset
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("👹 EL JEFE HA CAÍDO. EL MUNDO SE REESCRIBE..."),
+              backgroundColor: Colors.black,
+              duration: Duration(seconds: 3),
+            ),
+          );
+
+          // Esperamos a que el usuario lea y REGENERAMOS EL MAPA
+          await Future.delayed(const Duration(seconds: 3));
+          _regenerateMap(); 
+        }
+
       } else {
+        // Derrota / Huida
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text("Has huido..."),
@@ -121,6 +143,7 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
   Future<void> _regenerateMap() async {
     setState(() => _isLoading = true);
     await _mapRepository.resetMapData(); 
+    // Cambiar la Key fuerza a Flutter a destruir y recrear el BonfireWidget
     setState(() => _gameKey = UniqueKey());
     await _loadData();
   }
@@ -212,7 +235,7 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
             ),
           ),
 
-          // UI: REGENERAR
+          // UI: REGENERAR MANUAL (Opcional, lo mantengo por si acaso)
           Positioned(
             top: 40, right: 20,
             child: _buildCircleBtn(Icons.refresh, Colors.yellow, _regenerateMap),
@@ -333,10 +356,9 @@ class _GrimorioMapScreenState extends State<GrimorioMapScreen> {
           ));
         } 
         
-        // 3. ENEMIGOS (Rutas corregidas según tu carpeta assets/images/maps/biome_forest/enemies/)
+        // 3. ENEMIGOS
         else if (type == MapRepository.tEnemyStart) {
           String enemyFile = 'ink_slime.png';
-          // Variación simple de enemigos
           if (enemyCounter % 3 == 1) enemyFile = 'time_imp.png';
           if (enemyCounter % 3 == 2) enemyFile = 'living_fog_idle.png';
           

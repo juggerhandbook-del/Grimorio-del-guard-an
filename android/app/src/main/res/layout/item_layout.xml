@@ -1,0 +1,27 @@
+<!-- android/app/src/main/res/layout/item_layout.xml -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="10dp">
+
+    <!-- Nombre de la Tarea -->
+    <TextView
+        android:id="@+id/item_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_toStartOf="@id/item_check"
+        android:text="Misión Ejemplo"
+        android:textColor="#2E2E2E"
+        android:textSize="14sp" />
+
+    <!-- Círculo para marcar (Simula un checkbox) -->
+    <ImageView
+        android:id="@+id/item_check"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_alignParentEnd="true"
+        android:src="@android:drawable/checkbox_off_background"
+        android:tint="#D4AF37" /> 
+        <!-- #D4AF37 es Dorado -->
+
+</RelativeLayout>

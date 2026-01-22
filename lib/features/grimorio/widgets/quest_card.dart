@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart'; // ¡IMPORTANTE PARA LA HORA!
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/task_model.dart';
 import '../screen/add_mission_screen.dart';
@@ -26,10 +26,11 @@ class QuestCard extends StatelessWidget {
     return Card(
       elevation: 4,
       margin: const EdgeInsets.symmetric(vertical: 8),
-      color: isCompleted ? AppColors.creamParchment.withOpacity(0.6) : AppColors.creamParchment,
+      // Actualizado a withValues para evitar deprecación
+      color: isCompleted ? AppColors.creamParchment.withValues(alpha: 0.6) : AppColors.creamParchment,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: _getDifficultyColor(), width: 2), // Borde de dificultad
+        side: BorderSide(color: _getDifficultyColor(), width: 2),
       ),
       child: InkWell(
         onTap: () {
@@ -60,18 +61,19 @@ class QuestCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // --- AQUÍ MOSTRAMOS LA HORA ---
-                    if (task.type != TaskType.habit)
+                    // --- CORRECCIÓN AQUÍ ---
+                    // Solo mostramos la hora si NO es hábito Y si tiene hora específica activada
+                    if (task.type != TaskType.habit && task.hasSpecificTime)
                       Row(
                         children: [
-                          Icon(Icons.access_time, size: 12, color: AppColors.brownLeather.withOpacity(0.6)),
+                          Icon(Icons.access_time, size: 12, color: AppColors.brownLeather.withValues(alpha: 0.6)),
                           const SizedBox(width: 4),
                           Text(
                             timeString,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.brownLeather.withOpacity(0.6),
+                              color: AppColors.brownLeather.withValues(alpha: 0.6),
                             ),
                           ),
                         ],
@@ -95,7 +97,7 @@ class QuestCard extends StatelessWidget {
                         task.description,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isCompleted ? AppColors.stoneGrey.withOpacity(0.8) : AppColors.brownLeather.withOpacity(0.7),
+                          color: isCompleted ? AppColors.stoneGrey.withValues(alpha: 0.8) : AppColors.brownLeather.withValues(alpha: 0.7),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

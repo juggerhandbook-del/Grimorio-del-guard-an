@@ -7,8 +7,9 @@ import 'package:uuid/uuid.dart';
 import '../core/utils/date_helpers.dart';
 import '../data/models/task_model.dart';
 import '../data/repositories/task_repository.dart';
-// IMPORTAMOS EL SERVICIO DE NOTIFICACIONES
 import '../data/services/notification_service.dart';
+// IMPORTAMOS EL SERVICIO DEL WIDGET
+import '../data/services/widget_service.dart'; 
 import 'game_provider.dart';
 
 enum ActionScope { single, allFuture }
@@ -23,16 +24,30 @@ class TaskProvider extends ChangeNotifier {
 
   TaskProvider(this._gameProvider);
 
+  // CORRECCIÓN: Usamos toARGB32() en lugar de .value para evitar el error de deprecación
   final List<CategoryModel> categories = [
-    CategoryModel(id: 'work', name: 'Trabajo', colorValue: Colors.blue.value),
-    CategoryModel(id: 'personal', name: 'Personal', colorValue: Colors.green.value),
-    CategoryModel(id: 'health', name: 'Salud', colorValue: Colors.red.value),
-    CategoryModel(id: 'study', name: 'Estudio', colorValue: Colors.orange.value),
+    CategoryModel(id: 'work', name: 'Trabajo', colorValue: Colors.blue.toARGB32()),
+    CategoryModel(id: 'personal', name: 'Personal', colorValue: Colors.green.toARGB32()),
+    CategoryModel(id: 'health', name: 'Salud', colorValue: Colors.red.toARGB32()),
+    CategoryModel(id: 'study', name: 'Estudio', colorValue: Colors.orange.toARGB32()),
   ];
+
+  /// Helper privado para actualizar el Widget de Android
+  void _syncWidget() {
+    try {
+      // Convertimos la lista de modelos a lista de mapas para el servicio
+      final tasksMap = _tasks.map((t) => t.toMap()).toList();
+      WidgetService.updateWidget(tasksMap);
+    } catch (e) {
+      log("Error sincronizando Widget: $e");
+    }
+  }
 
   Future<void> loadTasks() async {
     _tasks = await _repository.loadTasks();
     notifyListeners();
+    // Sincronizamos al cargar
+    _syncWidget();
   }
 
   Future<bool> completeTask(String taskId, DateTime date) async {
@@ -41,7 +56,6 @@ class TaskProvider extends ChangeNotifier {
     TaskModel task = _tasks[index];
     if (task.isCompleted) return false;
 
-    // NOTIFICACIÓN: Cancelar la alerta al completar la tarea
     NotificationService().cancelNotification(task.id.hashCode);
 
     final now = DateTime.now();
@@ -70,59 +84,120 @@ class TaskProvider extends ChangeNotifier {
 
     notifyListeners();
     await _save();
+    
+    // ACTUALIZAR WIDGET
+    _syncWidget();
+    
     return true;
   }
 
-  Future<void> addTask({ required String title, required String description, required DateTime date, required TaskType type, required TaskDifficulty difficulty, String? categoryId, List<int>? recurringDays, int habitTargetCount = 1, String? associatedStat }) async {
+  Future<void> addTask({ 
+    required String title, 
+    required String description, 
+    required DateTime date, 
+    required TaskType type, 
+    required TaskDifficulty difficulty, 
+    String? categoryId, 
+    List<int>? recurringDays, 
+    int habitTargetCount = 1, 
+    String? associatedStat,
+    bool hasSpecificTime = false,
+  }) async {
+    
     void schedule(TaskModel task) {
-      NotificationService().scheduleTaskNotification(
-        id: task.id.hashCode,
-        title: "Misión Pendiente: ${task.title}",
-        body: "El Grimorio te recuerda que es hora de actuar.",
-        scheduledDate: task.date,
-        advanceNotice: const Duration(minutes: 15), // Avisar 15 mins antes
-      );
+      if (task.hasSpecificTime) {
+        NotificationService().scheduleTaskNotification(
+          id: task.id.hashCode,
+          title: "Misión Pendiente: ${task.title}",
+          body: "El Grimorio te recuerda que es hora de actuar.",
+          scheduledDate: task.date,
+          advanceNotice: const Duration(minutes: 15), 
+        );
+      }
     }
     
     switch (type) {
       case TaskType.single: 
-        final task = TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, associatedStat: associatedStat);
+        final task = TaskModel(
+          id: _uuid.v4(), 
+          title: title, 
+          description: description, 
+          date: date, 
+          type: type, 
+          difficulty: difficulty, 
+          categoryId: categoryId, 
+          associatedStat: associatedStat,
+          hasSpecificTime: hasSpecificTime
+        );
         _tasks.add(task);
-        schedule(task); // NOTIFICACIÓN
+        schedule(task); 
         break;
+
       case TaskType.recurring:
         final recurringId = _uuid.v4();
         for (int i = 0; i < 90; i++) {
           final futureDate = date.add(Duration(days: i));
+          final specificDate = DateTime(
+            futureDate.year, futureDate.month, futureDate.day, 
+            date.hour, date.minute
+          );
+
           if (recurringDays!.contains(futureDate.weekday)) { 
-            final task = TaskModel(id: _uuid.v4(), title: title, description: description, date: futureDate, type: type, difficulty: difficulty, categoryId: categoryId, recurringId: recurringId, recurringDays: recurringDays, associatedStat: associatedStat);
+            final task = TaskModel(
+              id: _uuid.v4(), 
+              title: title, 
+              description: description, 
+              date: specificDate, 
+              type: type, 
+              difficulty: difficulty, 
+              categoryId: categoryId, 
+              recurringId: recurringId, 
+              recurringDays: recurringDays, 
+              associatedStat: associatedStat,
+              hasSpecificTime: hasSpecificTime
+            );
             _tasks.add(task);
-            schedule(task); // NOTIFICACIÓN para cada instancia
+            schedule(task); 
           }
         }
         break;
+
       case TaskType.habit: 
-        final task = TaskModel(id: _uuid.v4(), title: title, description: description, date: date, type: type, difficulty: difficulty, categoryId: categoryId, habitTargetCount: habitTargetCount, associatedStat: associatedStat);
+        final task = TaskModel(
+          id: _uuid.v4(), 
+          title: title, 
+          description: description, 
+          date: date, 
+          type: type, 
+          difficulty: difficulty, 
+          categoryId: categoryId, 
+          habitTargetCount: habitTargetCount, 
+          associatedStat: associatedStat,
+          hasSpecificTime: hasSpecificTime
+        );
         _tasks.add(task);
-        schedule(task); // NOTIFICACIÓN
+        schedule(task); 
         break;
     }
     notifyListeners();
     await _save();
+    
+    // ACTUALIZAR WIDGET
+    _syncWidget();
   }
 
   Future<void> updateTask(TaskModel updatedTask, ActionScope scope) async {
-    // NOTIFICACIÓN: Primero cancelamos las notificaciones existentes
-    // y luego las reprogramamos con la nueva información.
     void reschedule(TaskModel task) {
       NotificationService().cancelNotification(task.id.hashCode);
-      NotificationService().scheduleTaskNotification(
-        id: task.id.hashCode,
-        title: "Misión Actualizada: ${task.title}",
-        body: "El Grimorio te recuerda tu compromiso.",
-        scheduledDate: task.date,
-        advanceNotice: const Duration(minutes: 15),
-      );
+      if (task.hasSpecificTime) {
+        NotificationService().scheduleTaskNotification(
+          id: task.id.hashCode,
+          title: "Misión Actualizada: ${task.title}",
+          body: "El Grimorio te recuerda tu compromiso.",
+          scheduledDate: task.date,
+          advanceNotice: const Duration(minutes: 15),
+        );
+      }
     }
 
     if (updatedTask.type == TaskType.recurring && scope == ActionScope.allFuture) {
@@ -133,37 +208,46 @@ class TaskProvider extends ChangeNotifier {
         task.difficulty = updatedTask.difficulty;
         task.categoryId = updatedTask.categoryId;
         task.associatedStat = updatedTask.associatedStat;
-        reschedule(task); // NOTIFICACIÓN
+        task.hasSpecificTime = updatedTask.hasSpecificTime; 
+        
+        task.date = DateTime(
+          task.date.year, task.date.month, task.date.day,
+          updatedTask.date.hour, updatedTask.date.minute
+        );
+
+        reschedule(task); 
       }
     } else {
       final index = _tasks.indexWhere((t) => t.id == updatedTask.id);
       if (index != -1) {
         _tasks[index] = updatedTask;
-        reschedule(updatedTask); // NOTIFICACIÓN
+        reschedule(updatedTask); 
       }
     }
     notifyListeners();
     await _save();
+    
+    // ACTUALIZAR WIDGET
+    _syncWidget();
   }
 
   Future<void> deleteTask(TaskModel task, ActionScope scope) async {
     if (task.type == TaskType.recurring && scope == ActionScope.allFuture) {
-      // NOTIFICACIÓN: Cancelar todas las futuras
       final tasksToRemove = _tasks.where((t) => t.recurringId == task.recurringId && !t.date.isBefore(task.date));
       for (var t in tasksToRemove) {
         NotificationService().cancelNotification(t.id.hashCode);
       }
       _tasks.removeWhere((t) => t.recurringId == task.recurringId && !t.date.isBefore(task.date));
     } else {
-      // NOTIFICACIÓN: Cancelar la única instancia
       NotificationService().cancelNotification(task.id.hashCode);
       _tasks.removeWhere((t) => t.id == task.id);
     }
     notifyListeners();
     await _save();
+    
+    // ACTUALIZAR WIDGET
+    _syncWidget();
   }
-  
-  // --- RESTO DEL CÓDIGO (SIN CAMBIOS) ---
   
   void _grantOrbReward(TaskModel completedTask) {
     _gameProvider.checkAndUpdateDailyStreak();
@@ -250,8 +334,13 @@ class TaskProvider extends ChangeNotifier {
 
   CategoryModel getCategoryById(String? categoryId) {
     if (categoryId == null) {
-      return CategoryModel(id: 'none', name: 'General', colorValue: Colors.grey.value);
+      // CORRECCIÓN: toARGB32() aquí también
+      return CategoryModel(id: 'none', name: 'General', colorValue: Colors.grey.toARGB32());
     }
-    return categories.firstWhere((cat) => cat.id == categoryId, orElse: () => CategoryModel(id: 'none', name: 'General', colorValue: Colors.grey.value));
+    return categories.firstWhere(
+      (cat) => cat.id == categoryId, 
+      // CORRECCIÓN: toARGB32() aquí también
+      orElse: () => CategoryModel(id: 'none', name: 'General', colorValue: Colors.grey.toARGB32())
+    );
   }
 }
