@@ -8,7 +8,6 @@ import '../core/utils/date_helpers.dart';
 import '../data/models/task_model.dart';
 import '../data/repositories/task_repository.dart';
 import '../data/services/notification_service.dart';
-// IMPORTAMOS EL SERVICIO DEL WIDGET
 import '../data/services/widget_service.dart'; 
 import 'game_provider.dart';
 
@@ -24,7 +23,6 @@ class TaskProvider extends ChangeNotifier {
 
   TaskProvider(this._gameProvider);
 
-  // CORRECCIÓN: Usamos toARGB32() en lugar de .value para evitar el error de deprecación
   final List<CategoryModel> categories = [
     CategoryModel(id: 'work', name: 'Trabajo', colorValue: Colors.blue.toARGB32()),
     CategoryModel(id: 'personal', name: 'Personal', colorValue: Colors.green.toARGB32()),
@@ -32,10 +30,8 @@ class TaskProvider extends ChangeNotifier {
     CategoryModel(id: 'study', name: 'Estudio', colorValue: Colors.orange.toARGB32()),
   ];
 
-  /// Helper privado para actualizar el Widget de Android
   void _syncWidget() {
     try {
-      // Convertimos la lista de modelos a lista de mapas para el servicio
       final tasksMap = _tasks.map((t) => t.toMap()).toList();
       WidgetService.updateWidget(tasksMap);
     } catch (e) {
@@ -46,7 +42,6 @@ class TaskProvider extends ChangeNotifier {
   Future<void> loadTasks() async {
     _tasks = await _repository.loadTasks();
     notifyListeners();
-    // Sincronizamos al cargar
     _syncWidget();
   }
 
@@ -54,7 +49,14 @@ class TaskProvider extends ChangeNotifier {
     final index = _tasks.indexWhere((t) => t.id == taskId);
     if (index == -1) return false;
     TaskModel task = _tasks[index];
-    if (task.isCompleted) return false;
+    
+    if (task.isCompleted) {
+      if (task.type == TaskType.habit && !DateHelpers.isSameDay(task.date, date)) {
+        // Es un nuevo día
+      } else {
+        return false;
+      }
+    }
 
     NotificationService().cancelNotification(task.id.hashCode);
 
@@ -70,10 +72,14 @@ class TaskProvider extends ChangeNotifier {
         }
         int newCount = task.habitCurrentCount + 1;
         if (newCount <= task.habitTargetCount) {
+          bool isNowCompleted = newCount >= task.habitTargetCount;
+          
           task = task.copyWith(
               habitCurrentCount: newCount,
-              isCompleted: newCount >= task.habitTargetCount,
-              completedAt: now);
+              isCompleted: isNowCompleted,
+              completedAt: now,
+              streak: isNowCompleted ? task.streak + 1 : task.streak,
+          );
         }
         break;
     }
@@ -84,8 +90,6 @@ class TaskProvider extends ChangeNotifier {
 
     notifyListeners();
     await _save();
-    
-    // ACTUALIZAR WIDGET
     _syncWidget();
     
     return true;
@@ -116,6 +120,9 @@ class TaskProvider extends ChangeNotifier {
       }
     }
     
+    // 🔥 Guardamos el momento exacto de creación para todas las tareas
+    final DateTime creationTime = DateTime.now();
+
     switch (type) {
       case TaskType.single: 
         final task = TaskModel(
@@ -127,7 +134,8 @@ class TaskProvider extends ChangeNotifier {
           difficulty: difficulty, 
           categoryId: categoryId, 
           associatedStat: associatedStat,
-          hasSpecificTime: hasSpecificTime
+          hasSpecificTime: hasSpecificTime,
+          createdAt: creationTime, // 🔥 Inyectado aquí
         );
         _tasks.add(task);
         schedule(task); 
@@ -154,7 +162,8 @@ class TaskProvider extends ChangeNotifier {
               recurringId: recurringId, 
               recurringDays: recurringDays, 
               associatedStat: associatedStat,
-              hasSpecificTime: hasSpecificTime
+              hasSpecificTime: hasSpecificTime,
+              createdAt: creationTime, // 🔥 Inyectado aquí
             );
             _tasks.add(task);
             schedule(task); 
@@ -173,7 +182,8 @@ class TaskProvider extends ChangeNotifier {
           categoryId: categoryId, 
           habitTargetCount: habitTargetCount, 
           associatedStat: associatedStat,
-          hasSpecificTime: hasSpecificTime
+          hasSpecificTime: hasSpecificTime,
+          createdAt: creationTime, // 🔥 Inyectado aquí
         );
         _tasks.add(task);
         schedule(task); 
@@ -181,8 +191,6 @@ class TaskProvider extends ChangeNotifier {
     }
     notifyListeners();
     await _save();
-    
-    // ACTUALIZAR WIDGET
     _syncWidget();
   }
 
@@ -226,8 +234,6 @@ class TaskProvider extends ChangeNotifier {
     }
     notifyListeners();
     await _save();
-    
-    // ACTUALIZAR WIDGET
     _syncWidget();
   }
 
@@ -244,8 +250,6 @@ class TaskProvider extends ChangeNotifier {
     }
     notifyListeners();
     await _save();
-    
-    // ACTUALIZAR WIDGET
     _syncWidget();
   }
   
@@ -334,12 +338,10 @@ class TaskProvider extends ChangeNotifier {
 
   CategoryModel getCategoryById(String? categoryId) {
     if (categoryId == null) {
-      // CORRECCIÓN: toARGB32() aquí también
       return CategoryModel(id: 'none', name: 'General', colorValue: Colors.grey.toARGB32());
     }
     return categories.firstWhere(
       (cat) => cat.id == categoryId, 
-      // CORRECCIÓN: toARGB32() aquí también
       orElse: () => CategoryModel(id: 'none', name: 'General', colorValue: Colors.grey.toARGB32())
     );
   }

@@ -1,3 +1,5 @@
+// lib/data/models/task_model.dart
+
 import 'dart:convert';
 
 // Enums
@@ -19,13 +21,15 @@ class TaskModel {
 
   int habitTargetCount;
   int habitCurrentCount;
+  int streak; 
 
   bool isCompleted;
   final DateTime? completedAt;
   
-  String? associatedStat;
+  // 🔥 NUEVO: Fecha en la que el hábito fue forjado en el Grimorio
+  final DateTime createdAt; 
   
-  // Flag para saber si la hora es relevante
+  String? associatedStat;
   bool hasSpecificTime; 
 
   TaskModel({
@@ -40,11 +44,13 @@ class TaskModel {
     this.recurringDays,
     this.habitTargetCount = 1,
     this.habitCurrentCount = 0,
+    this.streak = 0, 
     this.isCompleted = false,
     this.completedAt,
     this.associatedStat,
     this.hasSpecificTime = false, 
-  });
+    DateTime? createdAt, // 🔥 Lo recibimos como opcional
+  }) : createdAt = createdAt ?? DateTime.now(); // 🔥 Si no se pasa, es ahora mismo
 
   TaskModel copyWith({
     String? id,
@@ -58,10 +64,12 @@ class TaskModel {
     List<int>? recurringDays,
     int? habitTargetCount,
     int? habitCurrentCount,
+    int? streak, 
     bool? isCompleted,
     DateTime? completedAt,
     String? associatedStat,
     bool? hasSpecificTime,
+    DateTime? createdAt, // 🔥 Añadido al copyWith
   }) {
     return TaskModel(
       id: id ?? this.id,
@@ -75,10 +83,12 @@ class TaskModel {
       recurringDays: recurringDays ?? this.recurringDays,
       habitTargetCount: habitTargetCount ?? this.habitTargetCount,
       habitCurrentCount: habitCurrentCount ?? this.habitCurrentCount,
+      streak: streak ?? this.streak, 
       isCompleted: isCompleted ?? this.isCompleted,
       completedAt: completedAt ?? this.completedAt,
       associatedStat: associatedStat ?? this.associatedStat,
       hasSpecificTime: hasSpecificTime ?? this.hasSpecificTime,
+      createdAt: createdAt ?? this.createdAt, // 🔥 Mantiene la fecha original
     );
   }
 
@@ -95,10 +105,12 @@ class TaskModel {
       'recurringDays': recurringDays,
       'habitTargetCount': habitTargetCount,
       'habitCurrentCount': habitCurrentCount,
+      'streak': streak, 
       'isCompleted': isCompleted,
       'completedAt': completedAt?.toIso8601String(), 
       'associatedStat': associatedStat,
       'hasSpecificTime': hasSpecificTime,
+      'createdAt': createdAt.toIso8601String(), // 🔥 Guardado en JSON
     };
   }
 
@@ -115,10 +127,13 @@ class TaskModel {
       recurringDays: map['recurringDays'] != null ? List<int>.from(map['recurringDays']) : null,
       habitTargetCount: map['habitTargetCount'] ?? 1,
       habitCurrentCount: map['habitCurrentCount'] ?? 0,
+      streak: map['streak'] ?? 0, 
       isCompleted: map['isCompleted'] ?? false,
       completedAt: map['completedAt'] != null ? DateTime.parse(map['completedAt']) : null,
       associatedStat: map['associatedStat'],
       hasSpecificTime: map['hasSpecificTime'] ?? false, 
+      // 🔥 MAGIA: Si es un hábito viejo y no tiene createdAt, usa su 'date' original para no perder su historia
+      createdAt: map['createdAt'] != null ? DateTime.parse(map['createdAt']) : DateTime.parse(map['date']),
     );
   }
 
@@ -126,7 +141,6 @@ class TaskModel {
   factory TaskModel.fromJson(String source) => TaskModel.fromMap(json.decode(source));
 }
 
-// --- CLASE CATEGORYMODEL (CRUCIAL PARA EL ERROR DEL PROVIDER) ---
 class CategoryModel {
   final String id;
   final String name;

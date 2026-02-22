@@ -8,12 +8,13 @@ import 'package:home_widget/home_widget.dart'; // <--- IMPORTANTE
 import 'core/theme/app_theme.dart';
 import 'data/services/local_storage_service.dart';
 import 'data/services/notification_service.dart';
-// Asegúrate de que este archivo existe con la lógica que te di antes:
 import 'data/services/widget_service.dart'; 
 
 import 'logic/game_provider.dart';
 import 'logic/task_provider.dart';
 import 'logic/project_provider.dart';
+// 🔥 IMPORTAMOS EL NUEVO PROVIDER 🔥
+import 'logic/journal_provider.dart';
 
 import 'features/dashboard/screen/dashboard_screen.dart';
 import 'features/character/screen/character_creation_screen.dart';
@@ -29,7 +30,6 @@ void main() async {
   await NotificationService().init();
   
   // 3. Inicializar Listener del Widget (Para clicks en segundo plano)
-  // Esto permite marcar tareas desde el home sin abrir la app
   HomeWidget.registerInteractivityCallback(WidgetService.backgroundCallback);
   
   // 4. Configurar idioma fechas
@@ -56,6 +56,12 @@ class GrimorioApp extends StatelessWidget {
           update: (context, gameProvider, previousTaskProvider) {
             return previousTaskProvider ?? TaskProvider(gameProvider)..loadTasks();
           },
+        ),
+        // 🔥 NUEVO PROVIDER DE LA BITÁCORA 🔥
+        ChangeNotifierProxyProvider<GameProvider, JournalProvider>(
+          create: (context) => JournalProvider(context.read<GameProvider>()),
+          update: (context, gameProvider, previous) => 
+              previous ?? JournalProvider(gameProvider),
         ),
       ],
       child: MaterialApp(

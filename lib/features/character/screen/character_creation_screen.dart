@@ -1,10 +1,12 @@
+// lib/features/character/screen/character_creation_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../logic/game_provider.dart';
 import '../widgets/class_selector_card.dart';
-import '../widgets/accept_button.dart'; // <--- IMPORTANTE: Asegúrate de haber creado este archivo
-import '../../dashboard/screen/dashboard_screen.dart'; // Usando tu ruta original con 'screen' singular
+import '../widgets/accept_button.dart';
+import '../../dashboard/screen/dashboard_screen.dart';
 
 class CharacterCreationScreen extends StatefulWidget {
   const CharacterCreationScreen({super.key});
@@ -15,14 +17,17 @@ class CharacterCreationScreen extends StatefulWidget {
 
 class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
   final TextEditingController _nameController = TextEditingController();
-  String _selectedClass = 'Escarabajo'; // Tu valor por defecto
-  bool _isLoading = false; // Estado para controlar el spinner del botón
+  // Establecemos un valor por defecto seguro
+  String _selectedClass = 'Lobo'; 
+  bool _isLoading = false;
 
+  // --- AÑADIMOS EL ERIZO A LA LISTA DE CLASES ---
   final List<Map<String, dynamic>> _classes = [
-    {'name': 'Lobo', 'desc': 'Equilibrado. +HP +Atk', 'icon': Icons.pets},
-    {'name': 'Búho', 'desc': 'Sabio. +XP ganada', 'icon': Icons.visibility},
-    {'name': 'Oso', 'desc': 'Tanque. ++HP -Velocidad', 'icon': Icons.shield},
-    {'name': 'Escarabajo', 'desc': 'Resistente y tenaz. +Defensa', 'icon': Icons.bug_report},
+    {'name': 'Lobo', 'desc': 'Versátil y equilibrado. Bueno en todo, maestro en nada.', 'icon': Icons.pets},
+    {'name': 'Búho', 'desc': 'Astuto y observador. Su alta Inteligencia acelera el aprendizaje.', 'icon': Icons.visibility},
+    {'name': 'Oso', 'desc': 'Fuerte y resistente. Su gran Fuerza y Constitución lo hacen un pilar.', 'icon': Icons.shield},
+    {'name': 'Escarabajo', 'desc': 'Tenaz y robusto. Una coraza natural que le otorga gran defensa.', 'icon': Icons.bug_report},
+    {'name': 'Erizo', 'desc': 'Cauto y constante. Su Constitución superior le otorga más vida.', 'icon': Icons.scatter_plot_sharp}, // Usamos un icono temporal
   ];
 
   void _createCharacter() async {
@@ -35,17 +40,22 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
       return;
     }
 
-    setState(() => _isLoading = true); // Activa el spinner
+    setState(() => _isLoading = true);
 
-    // Llamamos a la lógica para crear y guardar el personaje
     await context.read<GameProvider>().createCharacter(name, _selectedClass);
 
-    // Navegamos al Dashboard (si el widget sigue montado)
     if (mounted) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const DashboardScreen()),
       );
     }
+  }
+  
+  @override
+  void initState() {
+    super.initState();
+    // Aseguramos que el valor inicial esté en la lista
+    _selectedClass = _classes.first['name'];
   }
 
   @override
@@ -57,8 +67,6 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Column(
             children: [
-              // Usamos Expanded para que el contenido ocupe el espacio disponible
-              // y empuje el botón hacia abajo.
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -75,7 +83,7 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
                           ),
                           textAlign: TextAlign.center,
                         ),
-                      ),
+      ),
                       const SizedBox(height: 40),
                       
                       TextField(
@@ -93,7 +101,6 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
                       ),
                       const SizedBox(height: 10),
                       
-                      // Generamos las tarjetas de selección de clase
                       ..._classes.map((c) => ClassSelectorCard(
                         className: c['name'],
                         description: c['desc'],
@@ -106,7 +113,6 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
                 ),
               ),
               
-              // Aquí integramos el nuevo widget del botón
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20.0),
                 child: AcceptButton(

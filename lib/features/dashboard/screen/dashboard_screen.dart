@@ -14,8 +14,11 @@ import '../../grimorio/screen/grimorio_screen.dart';
 import '../../map/screen/grimorio_map_screen.dart';
 import '../../character/screen/character_profile_screen.dart';
 
-// PANTALLA DE AÑADIR MISIÓN (Asegúrate de que este import es correcto)
+// PANTALLA DE AÑADIR MISIÓN
 import '../../grimorio/screen/add_mission_screen.dart'; 
+
+// 🔥 PANTALLA DE LA BITÁCORA 🔥
+import '../../bitacora/screen/chronicles_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -37,20 +40,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    
-    // Configurar escucha del Widget
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_navegarDesdeWidget);
     HomeWidget.widgetClicked.listen(_navegarDesdeWidget);
   }
 
-  // FUNCIÓN DE NAVEGACIÓN ROBUSTA
   void _navegarDesdeWidget(Uri? uri) {
-    print("🔮 WIDGET EVENTO: $uri"); // Esto saldrá en la consola si funciona
+    print("🔮 WIDGET EVENTO: $uri"); 
     
     if (uri?.toString().contains('add_task') == true) {
       print("🚀 Preparando salto a Añadir Misión...");
       
-      // Esperamos 500ms para asegurar que la app ha cargado y el contexto es estable
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
           Navigator.of(context).push(
@@ -83,6 +82,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
         actions: [
+          // 🔥 BOTÓN DE LA BITÁCORA 🔥
+          IconButton(
+            icon: const Icon(Icons.menu_book_rounded, color: AppColors.goldAccent),
+            tooltip: 'Bitácora de Viaje',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const ChroniclesScreen()),
+              );
+            },
+          ),
+          
           Container(
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

@@ -1,0 +1,132 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+// IMPORTANTE: Sustituye esta línea por la importación real de tu modelo Task/SubTask
+// import 'package:grimorio/models/task_model.dart'; 
+
+class GrimorioTaskTile extends StatefulWidget {
+  // Ajusta el tipo de dato 'dynamic' por tu clase 'Task' real si tienes tipado estricto
+  final dynamic task; 
+  final VoidCallback onTaskToggle;
+  final Function(dynamic) onSubtaskToggle; // Ajusta 'dynamic' por 'SubTask'
+
+  const GrimorioTaskTile({
+    Key? key,
+    required this.task,
+    required this.onTaskToggle,
+    required this.onSubtaskToggle,
+  }) : super(key: key);
+
+  @override
+  _GrimorioTaskTileState createState() => _GrimorioTaskTileState();
+}
+
+class _GrimorioTaskTileState extends State<GrimorioTaskTile> {
+  bool _isExpanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    // --- Paleta de Colores Grimorio ---
+    final colorPergamino = const Color(0xFFFDF5E6);
+    final colorCuero = const Color(0xFF5D4037);
+    final colorVerde = const Color(0xFF2E7D32);
+    final colorDorado = const Color(0xFFD4AF37);
+    final colorGrisAntiguo = const Color(0xFF8D6E63);
+
+    // Verificamos si tiene subtareas para mostrar la flecha de expansión
+    // Asumimos que tu modelo tiene una lista llamada 'subtasks'
+    final bool hasSubtasks = widget.task.subtasks != null && widget.task.subtasks.isNotEmpty;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 2.0),
+      decoration: BoxDecoration(
+        color: colorPergamino,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: widget.task.isCompleted ? colorGrisAntiguo.withOpacity(0.5) : colorCuero, 
+          width: 2
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 3,
+            offset: const Offset(2, 3),
+          ),
+        ],
+      ),
+      child: Theme(
+        // Quitamos las líneas divisorias por defecto de Flutter
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          // Key para mantener el estado de abierto/cerrado al hacer scroll
+          key: PageStorageKey(widget.task.hashCode), 
+          initiallyExpanded: _isExpanded,
+          onExpansionChanged: (expanded) {
+            if (hasSubtasks) {
+              setState(() => _isExpanded = expanded);
+            }
+          },
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          
+          // --- CHECKBOX PRINCIPAL ---
+          leading: IconButton(
+            icon: Icon(
+              widget.task.isCompleted ? Icons.check_circle : Icons.circle_outlined,
+              color: widget.task.isCompleted ? colorVerde : colorCuero,
+              size: 26,
+            ),
+            onPressed: widget.onTaskToggle,
+          ),
+
+          // --- TÍTULO DE LA TAREA ---
+          title: Text(
+            widget.task.title,
+            style: GoogleFonts.cinzel(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: widget.task.isCompleted ? colorGrisAntiguo : colorCuero,
+              decoration: widget.task.isCompleted ? TextDecoration.lineThrough : null,
+              decorationColor: colorCuero,
+            ),
+          ),
+
+          // --- ICONO DE EXPANSIÓN (Solo si hay subtareas) ---
+          trailing: hasSubtasks
+              ? Icon(
+                  _isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                  color: colorDorado,
+                )
+              : const SizedBox(width: 24), // Espacio vacío para equilibrar
+
+          // --- LISTA DE SUBTAREAS ---
+          children: hasSubtasks ? widget.task.subtasks.map<Widget>((subtask) {
+            return Container(
+              decoration: BoxDecoration(
+                color: colorCuero.withOpacity(0.05), // Fondo sutil para diferenciar
+                border: Border(top: BorderSide(color: colorCuero.withOpacity(0.1))),
+              ),
+              child: ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.only(left: 40, right: 16),
+                leading: Icon(
+                  subtask.isCompleted ? Icons.check_box : Icons.check_box_outline_blank,
+                  color: subtask.isCompleted ? colorVerde : colorCuero.withOpacity(0.7),
+                  size: 20,
+                ),
+                title: Text(
+                  subtask.title,
+                  style: GoogleFonts.lato(
+                    fontSize: 14,
+                    color: subtask.isCompleted ? colorGrisAntiguo : colorCuero,
+                    decoration: subtask.isCompleted ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                onTap: () => widget.onSubtaskToggle(subtask),
+              ),
+            );
+          }).toList() : [],
+        ),
+      ),
+    );
+  }
+}

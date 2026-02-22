@@ -30,20 +30,37 @@ class ProjectItem {
   String title;
   String description;
   bool isCompleted;
+  DateTime? deadline;    // NUEVO: Fecha objetivo
+  DateTime? completedAt; // NUEVO: Fecha real de finalización
   List<ProjectItem> subtasks;
 
   ProjectItem({
-    required this.id, required this.title, this.description = '', this.isCompleted = false, List<ProjectItem>? subtasks,
+    required this.id, 
+    required this.title, 
+    this.description = '', 
+    this.isCompleted = false, 
+    this.deadline,
+    this.completedAt,
+    List<ProjectItem>? subtasks,
   }) : subtasks = subtasks ?? [];
 
   Map<String, dynamic> toMap() => {
-    'id': id, 'title': title, 'description': description, 'isCompleted': isCompleted,
+    'id': id, 
+    'title': title, 
+    'description': description, 
+    'isCompleted': isCompleted,
+    'deadline': deadline?.toIso8601String(),
+    'completedAt': completedAt?.toIso8601String(),
     'subtasks': subtasks.map((subtask) => subtask.toMap()).toList(),
   };
 
   factory ProjectItem.fromMap(Map<String, dynamic> map) => ProjectItem(
-    id: map['id'], title: map['title'], description: map['description'] ?? '',
+    id: map['id'], 
+    title: map['title'], 
+    description: map['description'] ?? '',
     isCompleted: map['isCompleted'] ?? false,
+    deadline: map['deadline'] != null ? DateTime.parse(map['deadline']) : null,
+    completedAt: map['completedAt'] != null ? DateTime.parse(map['completedAt']) : null,
     subtasks: List<ProjectItem>.from((map['subtasks'] ?? []).map((subtaskMap) => ProjectItem.fromMap(subtaskMap))),
   );
 }

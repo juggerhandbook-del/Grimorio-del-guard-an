@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-// Asegúrate de que esta ruta es correcta
+// Asegúrate de que esta ruta es correcta según tu estructura
 import '../../../data/models/task_model.dart'; 
 
 class PastTasksDialog extends StatefulWidget {
-  // CAMBIO: Usamos TaskModel en lugar de Task
   final List<TaskModel> pendingTasks; 
   final Function(TaskModel task) onCompletedInPast;
   final Function(TaskModel task) onReschedule;
@@ -35,17 +34,21 @@ class _PastTasksDialogState extends State<PastTasksDialog> {
   @override
   void initState() {
     super.initState();
+    // Creamos una copia local para ir borrando elementos visualmente
     _tasksToReview = List.from(widget.pendingTasks);
   }
 
   void _handleAction(TaskModel task, String action) {
-    setState(() {
-      if (action == 'past') widget.onCompletedInPast(task);
-      if (action == 'today') widget.onReschedule(task);
-      if (action == 'fail') widget.onFail(task);
+    // 1. Ejecutar la lógica externa (Provider)
+    if (action == 'past') widget.onCompletedInPast(task);
+    if (action == 'today') widget.onReschedule(task);
+    if (action == 'fail') widget.onFail(task);
 
+    // 2. Actualizar la UI local
+    setState(() {
       _tasksToReview.remove(task);
 
+      // Si no quedan tareas, cerramos el diálogo
       if (_tasksToReview.isEmpty) {
         Navigator.of(context).pop();
       }
@@ -93,10 +96,10 @@ class _PastTasksDialogState extends State<PastTasksDialog> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      // CAMBIO: withValues(alpha: ...) para Flutter nuevo
-                      color: _bgBrown.withValues(alpha: 0.1),
+                      // NOTA: Si usas Flutter antiguo usa: color: _bgBrown.withOpacity(0.1),
+                      color: _bgBrown.withOpacity(0.1), 
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _bgBrown.withValues(alpha: 0.3)),
+                      border: Border.all(color: _bgBrown.withOpacity(0.3)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -162,8 +165,8 @@ class _PastTasksDialogState extends State<PastTasksDialog> {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: color.withValues(alpha: 0.5)),
-            color: color.withValues(alpha: 0.1),
+            border: Border.all(color: color.withOpacity(0.5)),
+            color: color.withOpacity(0.1),
           ),
           child: Icon(icon, color: color, size: 24),
         ),
